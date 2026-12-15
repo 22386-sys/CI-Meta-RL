@@ -1,0 +1,134 @@
+
+# ==========================================================
+# STEP 2: CREATE CI-META-RL PROJECT STRUCTURE
+# ==========================================================
+
+from pathlib import Path
+
+PROJECT = Path("/content/CI-Meta-RL")
+
+# Main project directories
+folders = [
+    "intention_inference",
+    "meta_rl_controller",
+    "delay_aware_control",
+    "simulation",
+    "preprocessing",
+    "experiments",
+    "evaluation",
+    "data",
+    "results",
+    "figures",
+    "tests"
+]
+
+# Create directories
+PROJECT.mkdir(parents=True, exist_ok=True)
+
+for folder in folders:
+    (PROJECT / folder).mkdir(exist_ok=True)
+
+# Create Python package initialisation files
+python_packages = [
+    "intention_inference",
+    "meta_rl_controller",
+    "delay_aware_control",
+    "simulation",
+    "preprocessing",
+    "experiments",
+    "evaluation",
+    "tests"
+]
+
+for package in python_packages:
+    (PROJECT / package / "__init__.py").write_text(
+        '"""CI-Meta-RL research package."""\n'
+    )
+
+# Create README
+readme = """# CI-Meta-RL
+
+Cognitive Intention-Aware Meta-Reinforcement Learning
+for Mixed-Vehicle Platooning.
+
+## Research components
+
+1. Hidden Markov Model-based driving intention inference.
+2. Model-Agnostic Meta-Learning (MAML).
+3. Soft Actor-Critic (SAC).
+4. Delay-aware autonomous vehicle control.
+5. Mixed-vehicle platoon simulation.
+6. Experimental evaluation and visualisation.
+
+## Project structure
+
+- intention_inference/: HMM intention inference.
+- meta_rl_controller/: MAML and SAC.
+- delay_aware_control/: Communication-delay-aware control.
+- simulation/: Mixed-vehicle platoon environment.
+- preprocessing/: Trajectory data processing.
+- experiments/: Experimental configurations.
+- evaluation/: Performance metrics and figures.
+- data/: Dataset instructions and metadata.
+- results/: Experimental outputs.
+- figures/: Publication figures.
+- tests/: Reproducibility and software tests.
+
+## Implementation status
+
+This repository is under development.
+Experimental results will only be reported after
+verification against the executable implementation.
+
+## Requirements
+
+See requirements.txt.
+"""
+
+(PROJECT / "README.md").write_text(readme)
+
+# Create initial requirements file
+requirements = """numpy
+pandas
+matplotlib
+scipy
+scikit-learn
+torch
+gymnasium
+hmmlearn
+"""
+
+(PROJECT / "requirements.txt").write_text(requirements)
+
+# Create .gitignore
+gitignore = """__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.env
+.venv/
+venv/
+data/raw/
+*.pt
+*.pth
+*.ckpt
+.DS_Store
+"""
+
+(PROJECT / ".gitignore").write_text(gitignore)
+
+# Display project structure
+print("=" * 60)
+print("CI-META-RL PROJECT CREATED SUCCESSFULLY")
+print("=" * 60)
+
+for path in sorted(PROJECT.rglob("*")):
+    if path.is_dir():
+        print(f"[DIR]  {path.relative_to(PROJECT)}")
+    else:
+        print(f"[FILE] {path.relative_to(PROJECT)}")
+
+print("\nProject location:", PROJECT)
+print("README.md: Created")
+print("requirements.txt: Created")
+print(".gitignore: Created")
+print("\nSTEP 2 COMPLETED.")

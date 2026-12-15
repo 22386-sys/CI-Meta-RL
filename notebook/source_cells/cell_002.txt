@@ -1,0 +1,91 @@
+
+# ==========================================
+# STEP 1D: DATA CLEANING AND UNIT CONVERSION
+# ==========================================
+
+import pandas as pd
+import numpy as np
+
+# Preserve the original retrieved data
+ngsim_clean = ngsim_df.copy()
+
+# Columns that should contain numerical values
+numeric_columns = [
+    "vehicle_id", "frame_id", "total_frames",
+    "global_time", "local_x", "local_y",
+    "global_x", "global_y", "v_length",
+    "v_width", "v_class", "v_vel", "v_acc",
+    "lane_id", "o_zone", "d_zone", "int_id",
+    "section_id", "direction", "movement",
+    "preceding", "following", "space_headway",
+    "time_headway"
+]
+
+# Convert columns to numeric
+for col in numeric_columns:
+    ngsim_clean[col] = pd.to_numeric(
+        ngsim_clean[col], errors="coerce"
+    )
+
+# Sort observations
+ngsim_clean = ngsim_clean.sort_values(
+    ["vehicle_id", "global_time"]
+).reset_index(drop=True)
+
+# Convert measurements into SI units
+FT_TO_M = 0.3048
+
+ngsim_clean["position_x_m"] = ngsim_clean["local_x"] * FT_TO_M
+ngsim_clean["position_y_m"] = ngsim_clean["local_y"] * FT_TO_M
+
+ngsim_clean["velocity_mps"] = ngsim_clean["v_vel"] * FT_TO_M
+ngsim_clean["acceleration_mps2"] = ngsim_clean["v_acc"] * FT_TO_M
+
+ngsim_clean["vehicle_length_m"] = ngsim_clean["v_length"] * FT_TO_M
+ngsim_clean["vehicle_width_m"] = ngsim_clean["v_width"] * FT_TO_M
+
+ngsim_clean["spacing_m"] = ngsim_clean["space_headway"] * FT_TO_M
+
+# Time relative to the beginning of the retrieved sample
+ngsim_clean["time_s"] = (
+    ngsim_clean["global_time"] -
+    ngsim_clean["global_time"].min()
+) / 1000.0
+
+# Check data quality
+print("DATA CLEANING COMPLETED")
+print("----------------------------------")
+
+print("Total records:", len(ngsim_clean))
+print("Total vehicles:", ngsim_clean["vehicle_id"].nunique())
+
+print("\nMissing values after conversion:")
+print(ngsim_clean[numeric_columns].isnull().sum().sum())
+
+print("\nDuplicate vehicle-time observations:")
+print(
+    ngsim_clean.duplicated(
+        subset=["vehicle_id", "global_time"]
+    ).sum()
+)
+
+print("\nCleaned trajectory sample:")
+display(
+    ngsim_clean[
+        [
+            "vehicle_id",
+            "time_s",
+            "position_x_m",
+            "position_y_m",
+            "velocity_mps",
+            "acceleration_mps2",
+            "spacing_m"
+        ]
+    ].head(10)
+)
+
+print("\nNumerical data types:")
+print(ngsim_clean[
+    ["velocity_mps", "acceleration_mps2",
+     "position_y_m", "spacing_m"]
+].dtypes)

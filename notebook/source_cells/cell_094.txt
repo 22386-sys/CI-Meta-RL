@@ -1,0 +1,184 @@
+
+# ==========================================================
+# STEP 2M.4: CROSS-DATASET COMPATIBILITY AUDIT
+# ==========================================================
+
+import numpy as np
+import pandas as pd
+
+print("=" * 70)
+print("CROSS-DATASET GENERALISATION AUDIT")
+print("=" * 70)
+
+# ----------------------------------------------------------
+# 1. REQUIRED DATASET INFORMATION
+# ----------------------------------------------------------
+
+dataset_names = [
+    "highd",
+    "ngsim",
+    "waymo"
+]
+
+# Search common variable names
+candidate_names = {
+    "highd": [
+        "highd_df",
+        "highd_data",
+        "highD_df",
+        "highd_trajectory_df"
+    ],
+    "ngsim": [
+        "trajectory_df",
+        "ngsim_df",
+        "ngsim_data",
+        "ngsim_trajectory_df"
+    ],
+    "waymo": [
+        "waymo_df",
+        "waymo_data",
+        "waymo_trajectory_df"
+    ]
+}
+
+# ----------------------------------------------------------
+# 2. IDENTIFY AVAILABLE DATASETS
+# ----------------------------------------------------------
+
+dataset_inventory = {}
+inventory_rows = []
+
+for dataset in dataset_names:
+
+    found_name = None
+    found_df = None
+
+    for variable_name in candidate_names[dataset]:
+
+        obj = globals().get(variable_name)
+
+        if isinstance(obj, pd.DataFrame):
+
+            found_name = variable_name
+            found_df = obj
+            break
+
+    if found_df is not None:
+
+        dataset_inventory[dataset] = found_df
+
+        inventory_rows.append({
+            "Dataset": dataset.upper(),
+            "Available": "Yes",
+            "Variable": found_name,
+            "Records": len(found_df),
+            "Columns": len(found_df.columns)
+        })
+
+    else:
+
+        inventory_rows.append({
+            "Dataset": dataset.upper(),
+            "Available": "No",
+            "Variable": "Not found",
+            "Records": 0,
+            "Columns": 0
+        })
+
+inventory_df = pd.DataFrame(inventory_rows)
+
+print("\nDATASET AVAILABILITY")
+display(inventory_df)
+
+# ----------------------------------------------------------
+# 3. INSPECT AVAILABLE DATAFRAME SCHEMAS
+# ----------------------------------------------------------
+
+for dataset, dataframe in dataset_inventory.items():
+
+    print("\n" + "-" * 65)
+    print(dataset.upper(), "DATASET")
+    print("-" * 65)
+
+    print("Records:", len(dataframe))
+    print("Columns:", list(dataframe.columns))
+
+    print("\nMissing values:")
+    print(dataframe.isnull().sum().sum())
+
+# ----------------------------------------------------------
+# 4. CHECK COMMON FEATURE AVAILABILITY
+# ----------------------------------------------------------
+
+required_features = [
+    "velocity_mps",
+    "spacing_m",
+    "relative_velocity_mps",
+    "acceleration_mps2",
+    "braking_intensity",
+    "acceleration_variation",
+    "jerk_magnitude"
+]
+
+compatibility_rows = []
+
+for dataset, dataframe in dataset_inventory.items():
+
+    for feature in required_features:
+
+        compatibility_rows.append({
+            "Dataset": dataset.upper(),
+            "Feature": feature,
+            "Available": feature in dataframe.columns
+        })
+
+compatibility_df = pd.DataFrame(
+    compatibility_rows
+)
+
+print("\nFEATURE COMPATIBILITY")
+display(compatibility_df)
+
+# ----------------------------------------------------------
+# 5. CHECK MISSING DATASETS
+# ----------------------------------------------------------
+
+available_datasets = list(dataset_inventory.keys())
+
+missing_datasets = [
+    dataset for dataset in dataset_names
+    if dataset not in available_datasets
+]
+
+print("\n" + "=" * 70)
+print("CROSS-DATASET AUDIT SUMMARY")
+print("=" * 70)
+
+print("Available datasets:", available_datasets)
+print("Missing datasets:", missing_datasets)
+
+if len(available_datasets) == 3:
+
+    print(
+        "\nAll three datasets are available."
+    )
+
+    print(
+        "Proceed to feature harmonisation and "
+        "cross-dataset evaluation."
+    )
+
+elif len(available_datasets) > 0:
+
+    print(
+        "\nSome datasets are available, "
+        "but cross-dataset evaluation is incomplete."
+    )
+
+else:
+
+    print(
+        "\nNo recognised dataset DataFrames were found."
+    )
+
+print("\nAUDIT COMPLETED.")

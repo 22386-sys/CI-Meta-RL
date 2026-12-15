@@ -1,0 +1,370 @@
+
+# ==========================================================
+# STEP 2J.1: INTEGRATED CI-META-RL SIMULATION EVALUATION
+# ==========================================================
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import torch
+
+# ----------------------------------------------------------
+# 1. CONFIGURATION
+# ----------------------------------------------------------
+
+NUM_EVAL_EPISODES = 10
+MAX_EVAL_STEPS = 500
+ACTION_DELTA_EVAL = globals().get("ACTION_DELTA", 0.5)
+
+agent = delay_sac_agent
+evaluation_env = delay_env
+base_env = evaluation_env.base_env
+
+print("=" * 65)
+print("CI-META-RL FINAL SIMULATION EVALUATION")
+print("=" * 65)
+
+# ----------------------------------------------------------
+# 2. VERIFY MODELS AND HMM
+# ----------------------------------------------------------
+
+assert hasattr(agent, "select_action")
+assert evaluation_env.observation_space.shape == (30,)
+assert evaluation_env.action_space.shape == (3,)
+
+# Generate HMM posterior dataset if not already available
+if "hmm_posteriors" not in globals():
+
+    HMM_FEATURES = [
+        "velocity_mps",
+        "spacing_m",
+        "relative_velocity_mps",
+        "acceleration_mps2",
+        "braking_intensity",
+        "acceleration_variation",
+        "jerk_magnitude"
+    ]
+
+    hmm_input = (
+        features_df[HMM_FEATURES]
+        .replace([np.inf, -np.inf], np.nan)
+        .dropna()
+    )
+
+    scaled_input = scaler.transform(
+        hmm_input.to_numpy()
+    )
+
+    hmm_posteriors = hmm_model.predict_proba(
+        scaled_input
+    )
+
+    hmm_posteriors = np.asarray(
+        hmm_posteriors,
+        dtype=np.float32
+    )
+
+    hmm_posteriors /= hmm_posteriors.sum(
+        axis=1, keepdims=True
+    )
+
+# Integrate HMM posterior samples into the simulation
+base_env.intention_data = np.asarray(
+    hmm_posteriors,
+    dtype=np.float32
+)
+
+# ----------------------------------------------------------
+# 3. EVALUATION STORAGE
+# ----------------------------------------------------------
+
+evaluation_results = []
+all_episode_rewards = []
+all_spacing_errors = []
+all_acceleration_variances = []
+all_energy_proxies = []
+all_disturbance_gains = []
+
+# ----------------------------------------------------------
+# 4. RUN EVALUATION EPISODES
+# ----------------------------------------------------------
+
+for episode in range(NUM_EVAL_EPISODES):
+
+    state, info = evaluation_env.reset(
+        seed=9000 + episode
+    )
+
+    episode_reward = 0.0
+    spacing_errors = []
+    vehicle_accelerations = []
+    energy_proxy_values = []
+
+    leader_velocity_history = []
+    follower_velocity_history = []
+
+    previous_action = np.zeros(3, dtype=np.float32)
+
+    terminated = False
+    truncated = False
+    steps = 0
+
+    while not (terminated or truncated):
+
+        # A. Generate policy action
+        proposed_action = agent.select_action(state)
+
+        if isinstance(proposed_action, torch.Tensor):
+            proposed_action = (
+                proposed_action.detach().cpu().numpy()
+            )
+
+        proposed_action = np.asarray(
+            proposed_action,
+            dtype=np.float32
+        ).reshape(3)
+
+        # B. Enforce temporal consistency
+        action = np.clip(
+            proposed_action,
+            previous_action - ACTION_DELTA_EVAL,
+            previous_action + ACTION_DELTA_EVAL
+        )
+
+        # C. Apply physical action limits
+        action = np.clip(
+            action,
+            evaluation_env.action_space.low,
+            evaluation_env.action_space.high
+        ).astype(np.float32)
+
+        # D. Interact with the environment
+        next_state, reward, terminated, truncated, info = (
+            evaluation_env.step(action)
+        )
+
+        # E. Retrieve physical vehicle information
+        positions = base_env.position.copy()
+        velocities = base_env.velocity.copy()
+
+        leader_velocity = float(
+            base_env.leader_velocity
+        )
+
+        # F. Calculate spacing errors
+        gaps = np.zeros(base_env.N)
+
+        for i in range(base_env.N):
+
+            preceding_position = (
+                base_env.leader_position
+                if i == 0
+                else positions[i-1]
+            )
+
+            gaps[i] = (
+                preceding_position - positions[i] - 4.5
+            )
+
+        desired_gaps = 5.0 + 1.5 * velocities
+
+        spacing_error = gaps - desired_gaps
+
+        spacing_errors.extend(
+            spacing_error.tolist()
+        )
+
+        # G. Calculate vehicle acceleration
+        if steps == 0:
+            acceleration = np.zeros(base_env.N)
+        else:
+            acceleration = (
+                velocities - previous_velocities
+            ) / base_env.dt
+
+        vehicle_accelerations.extend(
+            acceleration.tolist()
+        )
+
+        # H. Calculate energy-related proxy
+        energy_proxy = np.mean(
+            np.abs(acceleration * velocities)
+        )
+
+        energy_proxy_values.append(
+            float(energy_proxy)
+        )
+
+        # I. Record velocity disturbance
+        leader_velocity_history.append(
+            leader_velocity
+        )
+
+        follower_velocity_history.append(
+            velocities.copy()
+        )
+
+        episode_reward += float(reward)
+
+        previous_velocities = velocities.copy()
+        previous_action = action.copy()
+        state = next_state
+
+        steps += 1
+
+        if steps >= MAX_EVAL_STEPS:
+            break
+
+    # ------------------------------------------------------
+    # 5. EPISODE METRICS
+    # ------------------------------------------------------
+
+    spacing_mae = float(
+        np.mean(np.abs(spacing_errors))
+    )
+
+    acceleration_variance = float(
+        np.var(vehicle_accelerations)
+    )
+
+    mean_energy_proxy = float(
+        np.mean(energy_proxy_values)
+    )
+
+    # Empirical disturbance gain:
+    # follower velocity fluctuation / leader fluctuation
+    leader_history = np.asarray(
+        leader_velocity_history
+    )
+
+    follower_history = np.asarray(
+        follower_velocity_history
+    )
+
+    leader_rms = np.sqrt(
+        np.mean(
+            (leader_history - np.mean(leader_history))**2
+        )
+    )
+
+    follower_gains = []
+
+    for i in range(base_env.N):
+
+        follower_rms = np.sqrt(
+            np.mean(
+                (
+                    follower_history[:, i]
+                    - np.mean(follower_history[:, i])
+                )**2
+            )
+        )
+
+        follower_gains.append(
+            follower_rms / max(leader_rms, 1e-6)
+        )
+
+    disturbance_gain = float(
+        np.max(follower_gains)
+    )
+
+    result = {
+        "Episode": episode + 1,
+        "Steps": steps,
+        "Total_Reward": episode_reward,
+        "Spacing_MAE": spacing_mae,
+        "Acceleration_Variance": acceleration_variance,
+        "Energy_Proxy": mean_energy_proxy,
+        "Empirical_Disturbance_Gain": disturbance_gain
+    }
+
+    evaluation_results.append(result)
+
+    all_episode_rewards.append(episode_reward)
+    all_spacing_errors.append(spacing_mae)
+    all_acceleration_variances.append(acceleration_variance)
+    all_energy_proxies.append(mean_energy_proxy)
+    all_disturbance_gains.append(disturbance_gain)
+
+    print(
+        f"Episode {episode+1}/{NUM_EVAL_EPISODES} | "
+        f"Reward: {episode_reward:.3f} | "
+        f"Spacing MAE: {spacing_mae:.3f} | "
+        f"Steps: {steps}"
+    )
+
+# ----------------------------------------------------------
+# 6. CREATE FINAL RESULTS TABLE
+# ----------------------------------------------------------
+
+evaluation_df = pd.DataFrame(
+    evaluation_results
+)
+
+print("\nFINAL EVALUATION RESULTS")
+display(
+    evaluation_df.round(5)
+)
+
+print("\nAVERAGE PERFORMANCE")
+display(
+    evaluation_df.drop(
+        columns=["Episode", "Steps"]
+    ).mean().to_frame("Mean").round(5)
+)
+
+# ----------------------------------------------------------
+# 7. GENERATE PERFORMANCE GRAPHS
+# ----------------------------------------------------------
+
+fig, axes = plt.subplots(
+    2, 2,
+    figsize=(13, 9)
+)
+
+metrics = [
+    ("Spacing_MAE", "Spacing MAE"),
+    ("Acceleration_Variance", "Acceleration Variance"),
+    ("Energy_Proxy", "Energy Proxy"),
+    ("Empirical_Disturbance_Gain", "Empirical Disturbance Gain")
+]
+
+for ax, (column, title) in zip(
+    axes.flat, metrics
+):
+
+    ax.plot(
+        evaluation_df["Episode"],
+        evaluation_df[column],
+        marker="o"
+    )
+
+    ax.set_title(title)
+    ax.set_xlabel("Episode")
+    ax.set_ylabel("Value")
+    ax.grid(alpha=0.3)
+
+plt.suptitle(
+    "CI-Meta-RL Evaluation Performance",
+    fontsize=14
+)
+
+plt.tight_layout()
+plt.show()
+
+# ----------------------------------------------------------
+# 8. SAVE EXPERIMENTAL RESULTS
+# ----------------------------------------------------------
+
+evaluation_df.to_csv(
+    "CI_Meta_RL_Final_Evaluation.csv",
+    index=False
+)
+
+print("\n" + "=" * 65)
+print("EVALUATION COMPLETED")
+print("=" * 65)
+
+print("Episodes:", NUM_EVAL_EPISODES)
+print("Transitions evaluated:", evaluation_df["Steps"].sum())
+print("Results saved: CI_Meta_RL_Final_Evaluation.csv")

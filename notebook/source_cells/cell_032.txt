@@ -1,0 +1,47 @@
+
+# ==========================================
+# SAC INITIAL TRAINING TEST
+# ==========================================
+
+state, _ = env.reset(seed=42)
+
+for step in range(600):
+
+    action = sac_agent.select_action(state)
+
+    next_state, reward, terminated, truncated, info = (
+        env.step(action)
+    )
+
+    done = terminated or truncated
+
+    replay_buffer.add(
+        state,
+        action,
+        reward,
+        next_state,
+        done
+    )
+
+    state = next_state
+
+    if done:
+        state, _ = env.reset()
+
+print("Experiences collected:", len(replay_buffer))
+
+# Perform one initial SAC update
+if len(replay_buffer) >= 256:
+
+    losses = sac_agent.update(
+        replay_buffer,
+        batch_size=256
+    )
+
+    print("\nINITIAL SAC UPDATE SUCCESSFUL")
+
+    for name, value in losses.items():
+        print(name, ":", round(value, 6))
+
+else:
+    print("More experiences are required.")

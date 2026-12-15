@@ -1,0 +1,232 @@
+
+# ==========================================================
+# STEP 2L.1: FINAL STATISTICAL ANALYSIS AND FIGURES
+# ==========================================================
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import os
+
+# ----------------------------------------------------------
+# 1. VERIFY BENCHMARK RESULTS
+# ----------------------------------------------------------
+
+if "benchmark_df" not in globals():
+    raise NameError(
+        "benchmark_df not found. Run Step 2K.2 first."
+    )
+
+required_columns = [
+    "Controller",
+    "Reward",
+    "Spacing_MAE",
+    "Acceleration_Variance",
+    "Energy_Proxy",
+    "Disturbance_Gain"
+]
+
+missing = [
+    col for col in required_columns
+    if col not in benchmark_df.columns
+]
+
+if missing:
+    raise ValueError(
+        f"Missing benchmark columns: {missing}"
+    )
+
+results_df = benchmark_df.copy()
+
+# ----------------------------------------------------------
+# 2. CREATE OUTPUT DIRECTORY
+# ----------------------------------------------------------
+
+OUTPUT_DIR = "CI_Meta_RL_Final_Results"
+
+os.makedirs(
+    OUTPUT_DIR,
+    exist_ok=True
+)
+
+# ----------------------------------------------------------
+# 3. PERFORMANCE SUMMARY
+# ----------------------------------------------------------
+
+metric_columns = [
+    "Reward",
+    "Spacing_MAE",
+    "Acceleration_Variance",
+    "Energy_Proxy",
+    "Disturbance_Gain"
+]
+
+summary = results_df[
+    ["Controller"] + metric_columns
+].copy()
+
+print("=" * 65)
+print("FINAL CONTROLLER PERFORMANCE SUMMARY")
+print("=" * 65)
+
+display(summary.round(5))
+
+# ----------------------------------------------------------
+# 4. GENERATE INDIVIDUAL PUBLICATION FIGURES
+# ----------------------------------------------------------
+
+figure_configurations = [
+    (
+        "Spacing_MAE",
+        "Inter-vehicle Spacing Error",
+        "Spacing MAE",
+        "Fig_1_Spacing_Error"
+    ),
+    (
+        "Acceleration_Variance",
+        "Vehicle Acceleration Variance",
+        "Acceleration Variance",
+        "Fig_2_Acceleration_Variance"
+    ),
+    (
+        "Energy_Proxy",
+        "Control-related Energy Proxy",
+        "Mean |Acceleration × Velocity|",
+        "Fig_3_Energy_Proxy"
+    ),
+    (
+        "Disturbance_Gain",
+        "Empirical Disturbance Gain",
+        "Maximum Follower-to-Leader RMS Ratio",
+        "Fig_4_Disturbance_Gain"
+    ),
+    (
+        "Reward",
+        "Average Episode Reward",
+        "Mean Reward",
+        "Fig_5_Episode_Reward"
+    )
+]
+
+for column, title, ylabel, filename in figure_configurations:
+
+    fig, ax = plt.subplots(figsize=(9, 5))
+
+    ax.bar(
+        results_df["Controller"],
+        results_df[column]
+    )
+
+    ax.set_title(title, fontsize=13)
+    ax.set_ylabel(ylabel)
+    ax.set_xlabel("Controller")
+
+    ax.tick_params(
+        axis="x",
+        rotation=35
+    )
+
+    ax.grid(
+        axis="y",
+        alpha=0.3
+    )
+
+    plt.tight_layout()
+
+    fig.savefig(
+        os.path.join(
+            OUTPUT_DIR,
+            filename + ".png"
+        ),
+        dpi=600,
+        bbox_inches="tight"
+    )
+
+    fig.savefig(
+        os.path.join(
+            OUTPUT_DIR,
+            filename + ".pdf"
+        ),
+        bbox_inches="tight"
+    )
+
+    plt.show()
+    plt.close(fig)
+
+# ----------------------------------------------------------
+# 5. CREATE PERFORMANCE RANKINGS
+# ----------------------------------------------------------
+
+ranking_columns = [
+    "Spacing_MAE",
+    "Acceleration_Variance",
+    "Energy_Proxy",
+    "Disturbance_Gain"
+]
+
+ranking_df = results_df[
+    ["Controller"] + ranking_columns
+].copy()
+
+for column in ranking_columns:
+
+    ranking_df[column + "_Rank"] = (
+        ranking_df[column]
+        .rank(method="min", ascending=True)
+        .astype(int)
+    )
+
+ranking_df["Average_Rank"] = ranking_df[
+    [column + "_Rank" for column in ranking_columns]
+].mean(axis=1)
+
+ranking_df = ranking_df.sort_values(
+    "Average_Rank"
+)
+
+print("\nCONTROLLER PERFORMANCE RANKING")
+display(ranking_df.round(3))
+
+# ----------------------------------------------------------
+# 6. SAVE FINAL TABLES
+# ----------------------------------------------------------
+
+summary.to_csv(
+    os.path.join(
+        OUTPUT_DIR,
+        "Final_Performance_Comparison.csv"
+    ),
+    index=False
+)
+
+ranking_df.to_csv(
+    os.path.join(
+        OUTPUT_DIR,
+        "Controller_Performance_Ranking.csv"
+    ),
+    index=False
+)
+
+# ----------------------------------------------------------
+# 7. FINAL SUMMARY
+# ----------------------------------------------------------
+
+print("\n" + "=" * 65)
+print("FINAL RESULTS GENERATION COMPLETED")
+print("=" * 65)
+
+print("Controllers evaluated:", len(results_df))
+print("Figures generated:", len(figure_configurations))
+print("Tables generated: 2")
+print("Output directory:", OUTPUT_DIR)
+
+print("\nGenerated files:")
+
+for filename in sorted(os.listdir(OUTPUT_DIR)):
+    print(" -", filename)
+
+print("\nIMPORTANT:")
+print("Rankings are descriptive, not statistical significance tests.")
+print("Energy_Proxy is not measured physical energy consumption.")
+print("Disturbance_Gain is an empirical diagnostic, not a formal")
+print("string-stability proof.")

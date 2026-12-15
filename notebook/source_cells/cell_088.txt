@@ -1,0 +1,396 @@
+
+# ==========================================================
+# STEP 2K.2: BASELINE CONTROLLER BENCHMARKING
+# ==========================================================
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import torch
+
+# ----------------------------------------------------------
+# 1. CONFIGURATION
+# ----------------------------------------------------------
+
+N_EPISODES = 5
+MAX_STEPS = 500
+DT = float(delay_env.base_env.dt)
+
+benchmark_env = delay_env
+base_env = benchmark_env.base_env
+
+results = []
+
+print("=" * 65)
+print("CI-META-RL BASELINE BENCHMARKING")
+print("=" * 65)
+
+# ----------------------------------------------------------
+# 2. CLASSICAL CONTROL POLICIES
+# ----------------------------------------------------------
+
+def classical_controller(method, environment):
+
+    actions = np.zeros(3, dtype=np.float32)
+
+    for j, i in enumerate(environment.av_indices):
+
+        previous_velocity = (
+            environment.leader_velocity
+            if i == 0
+            else environment.velocity[i-1]
+        )
+
+        previous_position = (
+            environment.leader_position
+            if i == 0
+            else environment.position[i-1]
+        )
+
+        spacing = (
+            previous_position - environment.position[i] - 4.5
+        )
+
+        relative_velocity = (
+            previous_velocity - environment.velocity[i]
+        )
+
+        velocity = environment.velocity[i]
+
+        desired_spacing = 5.0 + 1.5 * velocity
+
+        if method == "ACC":
+
+            acceleration = (
+                0.12 * (spacing - desired_spacing)
+                + 0.35 * relative_velocity
+            )
+
+        elif method == "CACC":
+
+            acceleration = (
+                0.18 * (spacing - desired_spacing)
+                + 0.45 * relative_velocity
+                + 0.10 * (previous_velocity - velocity)
+            )
+
+        elif method == "IDM":
+
+            acceleration = (
+                0.5 * (1 - (velocity / 30.0)**4)
+                - 0.8 * (
+                    max(0.1, desired_spacing) /
+                    max(spacing, 0.1)
+                )**2
+            )
+
+        else:
+            raise ValueError("Unknown controller.")
+
+        actions[j] = acceleration
+
+    return np.clip(actions, -3.0, 2.0)
+
+
+# ----------------------------------------------------------
+# 3. EVALUATION FUNCTION
+# ----------------------------------------------------------
+
+def evaluate_controller(name, policy_type, agent=None):
+
+    episode_metrics = []
+
+    for episode in range(N_EPISODES):
+
+        state, info = benchmark_env.reset(
+            seed=11000 + episode
+        )
+
+        previous_action = np.zeros(3, dtype=np.float32)
+        previous_velocity = None
+
+        rewards = []
+        spacing_errors = []
+        accelerations = []
+        energy_values = []
+
+        leader_history = []
+        follower_history = []
+
+        terminated = False
+        truncated = False
+        steps = 0
+
+        while not (terminated or truncated):
+
+            # Generate action
+            if policy_type == "classical":
+
+                action = classical_controller(
+                    name, base_env
+                )
+
+            elif policy_type == "agent":
+
+                policy_state = np.asarray(
+                    state, dtype=np.float32
+                )
+
+                # Use the correct input dimension
+                expected_dim = (
+                    agent.actor.state_dim
+                    if hasattr(agent.actor, "state_dim")
+                    else policy_state.size
+                )
+
+                if policy_state.size != expected_dim:
+                    raise ValueError(
+                        f"{name}: Input dimension mismatch. "
+                        f"Expected {expected_dim}, "
+                        f"received {policy_state.size}."
+                    )
+
+                action = agent.select_action(policy_state)
+
+                if isinstance(action, torch.Tensor):
+                    action = action.detach().cpu().numpy()
+
+                action = np.asarray(
+                    action, dtype=np.float32
+                ).reshape(3)
+
+            else:
+                raise ValueError("Invalid policy type.")
+
+            action = np.clip(
+                action, -3.0, 2.0
+            ).astype(np.float32)
+
+            # Environment interaction
+            next_state, reward, terminated, truncated, info = (
+                benchmark_env.step(action)
+            )
+
+            positions = base_env.position.copy()
+            velocities = base_env.velocity.copy()
+
+            # Spacing errors
+            for i in range(base_env.N):
+
+                preceding_position = (
+                    base_env.leader_position
+                    if i == 0
+                    else positions[i-1]
+                )
+
+                spacing = (
+                    preceding_position - positions[i] - 4.5
+                )
+
+                desired = 5.0 + 1.5 * velocities[i]
+
+                spacing_errors.append(
+                    spacing - desired
+                )
+
+            # Acceleration
+            if previous_velocity is not None:
+
+                acceleration = (
+                    velocities - previous_velocity
+                ) / DT
+
+                accelerations.extend(
+                    acceleration.tolist()
+                )
+
+                energy_values.append(
+                    np.mean(np.abs(acceleration * velocities))
+                )
+
+            previous_velocity = velocities.copy()
+
+            leader_history.append(
+                base_env.leader_velocity
+            )
+
+            follower_history.append(
+                velocities.copy()
+            )
+
+            rewards.append(float(reward))
+            previous_action = action.copy()
+            state = next_state
+
+            steps += 1
+
+            if steps >= MAX_STEPS:
+                break
+
+        # Episode metrics
+        leader_history = np.asarray(leader_history)
+        follower_history = np.asarray(follower_history)
+
+        leader_rms = np.sqrt(
+            np.mean(
+                (leader_history - leader_history.mean())**2
+            )
+        )
+
+        follower_gains = []
+
+        for i in range(base_env.N):
+
+            follower_rms = np.sqrt(
+                np.mean(
+                    (follower_history[:, i] -
+                     follower_history[:, i].mean())**2
+                )
+            )
+
+            follower_gains.append(
+                follower_rms / max(leader_rms, 1e-6)
+            )
+
+        episode_metrics.append({
+            "Reward": np.mean(rewards),
+            "Spacing_MAE": np.mean(
+                np.abs(spacing_errors)
+            ),
+            "Acceleration_Variance": np.var(accelerations),
+            "Energy_Proxy": np.mean(energy_values),
+            "Disturbance_Gain": np.max(follower_gains)
+        })
+
+    return pd.DataFrame(episode_metrics).mean().to_dict()
+
+
+# ----------------------------------------------------------
+# 4. EVALUATE CLASSICAL CONTROLLERS
+# ----------------------------------------------------------
+
+for controller in ["ACC", "CACC", "IDM"]:
+
+    print(f"\nEvaluating {controller}...")
+
+    try:
+
+        metrics = evaluate_controller(
+            controller, "classical"
+        )
+
+        metrics["Controller"] = controller
+        results.append(metrics)
+
+        print("Completed.")
+
+    except Exception as error:
+
+        print("Skipped:", str(error))
+
+
+# ----------------------------------------------------------
+# 5. EVALUATE AVAILABLE TRAINED AGENTS
+# ----------------------------------------------------------
+
+agent_names = [
+    "ddpg_agent",
+    "td3_agent",
+    "ppo_agent",
+    "sac_agent",
+    "drl_cacc_agent"
+]
+
+for agent_name in agent_names:
+
+    if agent_name not in globals():
+
+        print(f"\n{agent_name}: Not available; skipped.")
+        continue
+
+    print(f"\nEvaluating {agent_name}...")
+
+    try:
+
+        metrics = evaluate_controller(
+            agent_name, "agent",
+            globals()[agent_name]
+        )
+
+        metrics["Controller"] = agent_name
+        results.append(metrics)
+
+        print("Completed.")
+
+    except Exception as error:
+
+        print("Skipped:", str(error))
+
+
+# ----------------------------------------------------------
+# 6. EVALUATE PROPOSED CONTROLLER
+# ----------------------------------------------------------
+
+print("\nEvaluating proposed CI-Meta-RL controller...")
+
+try:
+
+    metrics = evaluate_controller(
+        "CI-Meta-RL",
+        "agent",
+        delay_sac_agent
+    )
+
+    metrics["Controller"] = "CI-Meta-RL"
+    results.append(metrics)
+
+    print("Proposed controller completed.")
+
+except Exception as error:
+
+    print("Proposed controller evaluation failed:", error)
+
+
+# ----------------------------------------------------------
+# 7. FINAL COMPARISON
+# ----------------------------------------------------------
+
+if not results:
+    raise RuntimeError(
+        "No controllers completed evaluation."
+    )
+
+benchmark_df = pd.DataFrame(results)
+
+columns = [
+    "Controller",
+    "Reward",
+    "Spacing_MAE",
+    "Acceleration_Variance",
+    "Energy_Proxy",
+    "Disturbance_Gain"
+]
+
+benchmark_df = benchmark_df[columns]
+
+print("\nFINAL BASELINE COMPARISON")
+display(benchmark_df.round(5))
+
+# ----------------------------------------------------------
+# 8. SAVE RESULTS
+# ----------------------------------------------------------
+
+benchmark_df.to_csv(
+    "CI_Meta_RL_Baseline_Comparison.csv",
+    index=False
+)
+
+print("\nResults saved successfully.")
+
+print("\nIMPORTANT:")
+print("Only successfully evaluated controllers are included.")
+print("Missing trained baselines have not been fabricated.")
+print("Classical controllers are initial implementations,")
+print("not independently optimised benchmark implementations.")
+
+print("\nSTEP 2K.2 COMPLETED.")

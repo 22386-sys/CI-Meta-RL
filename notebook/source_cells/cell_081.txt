@@ -1,0 +1,98 @@
+
+# ==========================================================
+# STEP 2I.2: HMM-BASED ONLINE INTENTION INFERENCE
+# ==========================================================
+
+import numpy as np
+import pandas as pd
+
+# 1. Verify existing HMM components
+required = ["hmm_model", "scaler", "features_df"]
+
+for name in required:
+    if name not in globals():
+        raise NameError(
+            f"{name} is missing. Run the original HMM training steps."
+        )
+
+# 2. Preserve the exact original feature order
+HMM_FEATURES = [
+    "velocity_mps",
+    "spacing_m",
+    "relative_velocity_mps",
+    "acceleration_mps2",
+    "braking_intensity",
+    "acceleration_variation",
+    "jerk_magnitude"
+]
+
+HMM_WINDOW = 10  # Initial pilot window; calibrate later.
+
+# 3. Define the missing inference function
+def infer_intention(vehicle_history):
+
+    history = pd.DataFrame(
+        vehicle_history,
+        columns=HMM_FEATURES
+    )
+
+    history = history.replace(
+        [np.inf, -np.inf], np.nan
+    ).dropna()
+
+    if len(history) == 0:
+        return np.ones(3, dtype=np.float64) / 3
+
+    raw_features = history[HMM_FEATURES].to_numpy()
+
+    scaled_features = scaler.transform(raw_features)
+
+    posterior = hmm_model.predict_proba(
+        scaled_features
+    )
+
+    # Return the posterior for the latest observation
+    probabilities = posterior[-1]
+
+    probabilities = np.clip(
+        probabilities, 0, 1
+    )
+
+    probabilities /= probabilities.sum()
+
+    return probabilities
+
+
+# 4. Test using an existing vehicle trajectory
+test_vehicle = features_df["vehicle_id"].iloc[0]
+
+test_history = (
+    features_df[
+        features_df["vehicle_id"] == test_vehicle
+    ]
+    .sort_values("global_time")
+    .tail(HMM_WINDOW)[HMM_FEATURES]
+)
+
+intention_probabilities = infer_intention(
+    test_history
+)
+
+# 5. Display the inferred probabilities
+print("HMM ONLINE INTENTION INFERENCE")
+print("--------------------------------")
+
+for state, probability in enumerate(
+    intention_probabilities
+):
+    print(
+        f"Hidden state {state}: "
+        f"{probability:.4f}"
+    )
+
+print(
+    "\nProbability sum:",
+    intention_probabilities.sum()
+)
+
+print("\nHMM inference function successfully created.")

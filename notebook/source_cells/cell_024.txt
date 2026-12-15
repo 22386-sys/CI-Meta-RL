@@ -1,0 +1,78 @@
+
+# ==========================================
+# SAC ACTOR AND CRITIC NETWORKS
+# ==========================================
+
+class Actor(nn.Module):
+
+    def __init__(self, state_dim, action_dim, max_action=2.0):
+
+        super().__init__()
+
+        self.max_action = max_action
+
+        self.network = nn.Sequential(
+            nn.Linear(state_dim, 256),
+            nn.ReLU(),
+            nn.Linear(256, 256),
+            nn.ReLU()
+        )
+
+        self.mean = nn.Linear(256, action_dim)
+        self.log_std = nn.Linear(256, action_dim)
+
+    def forward(self, state):
+
+        features = self.network(state)
+
+        mean = self.mean(features)
+
+        log_std = torch.clamp(
+            self.log_std(features), -20, 2
+        )
+
+        std = log_std.exp()
+
+        normal = torch.distributions.Normal(mean, std)
+
+        raw_action = normal.rsample()
+
+        squashed_action = torch.tanh(raw_action)
+
+        action = squashed_action * self.max_action
+
+        log_prob = normal.log_prob(raw_action)
+
+        log_prob -= torch.log(
+            1 - squashed_action.pow(2) + 1e-6
+        )
+
+        log_prob = log_prob.sum(dim=-1, keepdim=True)
+
+        return action, log_prob
+
+
+class Critic(nn.Module):
+
+    def __init__(self, state_dim, action_dim):
+
+        super().__init__()
+
+        self.network = nn.Sequential(
+            nn.Linear(state_dim + action_dim, 256),
+            nn.ReLU(),
+            nn.Linear(256, 256),
+            nn.ReLU(),
+            nn.Linear(256, 1)
+        )
+
+    def forward(self, state, action):
+
+        combined = torch.cat(
+            [state, action], dim=1
+        )
+
+        return self.network(combined)
+
+
+print("Actor and critic architectures created.")

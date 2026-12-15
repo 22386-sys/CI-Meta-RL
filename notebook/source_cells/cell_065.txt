@@ -1,0 +1,127 @@
+
+# ==========================================
+# STEP 2F.1: DELAY-AWARE PLATOONING ENVIRONMENT
+# ==========================================
+
+import numpy as np
+import gymnasium as gym
+from collections import deque
+
+class DelayAwarePlatoonEnv(gym.Env):
+
+    def __init__(self, base_env, max_delay=0.5):
+
+        super().__init__()
+
+        self.base_env = base_env
+        self.dt = base_env.dt
+
+        self.max_delay = max_delay
+
+        self.max_delay_steps = int(
+            round(max_delay / self.dt)
+        )
+
+        self.history = deque(
+            maxlen=self.max_delay_steps + 1
+        )
+
+        self.previous_action = np.zeros(
+            base_env.action_space.shape,
+            dtype=np.float32
+        )
+
+        self.action_space = base_env.action_space
+
+        # Delayed physical state + previous control action
+        augmented_dim = (
+            base_env.observation_space.shape[0]
+            + base_env.action_space.shape[0]
+        )
+
+        self.observation_space = gym.spaces.Box(
+            low=-np.inf,
+            high=np.inf,
+            shape=(augmented_dim,),
+            dtype=np.float32
+        )
+
+        self.delay_steps = 0
+
+    def _get_delayed_observation(self):
+
+        history_list = list(self.history)
+
+        delayed_state = history_list[
+            -(self.delay_steps + 1)
+        ]
+
+        return np.concatenate([
+            delayed_state,
+            self.previous_action
+        ]).astype(np.float32)
+
+    def reset(self, seed=None, options=None):
+
+        observation, info = self.base_env.reset(
+            seed=seed,
+            options=options
+        )
+
+        # Random delay between 0 and 0.5 seconds
+        self.delay_steps = self.np_random.integers(
+            0,
+            self.max_delay_steps + 1
+        )
+
+        # Initialise observation history
+        self.history.clear()
+
+        for _ in range(self.max_delay_steps + 1):
+            self.history.append(observation.copy())
+
+        self.previous_action = np.zeros(
+            self.action_space.shape,
+            dtype=np.float32
+        )
+
+        info = dict(info)
+        info["communication_delay_s"] = (
+            self.delay_steps * self.dt
+        )
+
+        return self._get_delayed_observation(), info
+
+    def step(self, action):
+
+        observation, reward, terminated, truncated, info = (
+            self.base_env.step(action)
+        )
+
+        # Store the newly received physical observation
+        self.history.append(observation.copy())
+
+        # Retain the preceding control action
+        self.previous_action = np.asarray(
+            action, dtype=np.float32
+        ).copy()
+
+        info = dict(info)
+        info["communication_delay_s"] = (
+            self.delay_steps * self.dt
+        )
+
+        delayed_observation = (
+            self._get_delayed_observation()
+        )
+
+        return (
+            delayed_observation,
+            reward,
+            terminated,
+            truncated,
+            info
+        )
+
+
+print("Delay-aware environment class created.")

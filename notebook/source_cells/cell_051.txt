@@ -1,0 +1,40 @@
+
+# ==========================================
+# MAML TRAINING LOSS VISUALISATION
+# ==========================================
+
+import matplotlib.pyplot as plt
+
+meta_losses = [
+    item["meta_loss"]
+    for item in maml_history
+]
+
+support_losses = [
+    item["mean_support_loss"]
+    for item in maml_history
+]
+
+plt.figure(figsize=(9, 5))
+
+plt.plot(
+    range(1, len(meta_losses) + 1),
+    meta_losses,
+    marker="o",
+    label="Meta-training query loss"
+)
+
+plt.plot(
+    range(1, len(support_losses) + 1),
+    support_losses,
+    marker="s",
+    label="Inner-loop support loss"
+)
+
+plt.xlabel("Meta-training iteration")
+plt.ylabel("SAC actor loss")
+plt.title("MAML Meta-Training Convergence")
+plt.legend()
+plt.grid(alpha=0.3)
+plt.tight_layout()
+plt.show()

@@ -1,0 +1,26 @@
+
+# ==========================================
+# STEP 2D: MAML PRE-TRAINING VALIDATION
+# ==========================================
+
+required_objects = [
+    "sac_agent",
+    "meta_dataset",
+    "traffic_tasks",
+    "env"
+]
+
+for name in required_objects:
+    if name not in globals():
+        raise NameError(
+            f"{name} is missing. Complete the previous step first."
+        )
+
+print("All required MAML components are available.")
+
+for task_name, data in meta_dataset.items():
+    print(
+        task_name,
+        "| Support:", len(data["support"]),
+        "| Query:", len(data["query"])
+    )

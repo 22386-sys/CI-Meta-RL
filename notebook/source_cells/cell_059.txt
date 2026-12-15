@@ -1,0 +1,112 @@
+
+# ==========================================
+# EVALUATION BEFORE AND AFTER ADAPTATION
+# ==========================================
+
+from torch.func import functional_call
+
+def evaluate_policy(
+    env,
+    task,
+    parameters=None,
+    seed=2026,
+    max_steps=300
+):
+
+    state = configure_traffic_task(
+        env, task, seed=seed
+    )
+
+    total_reward = 0.0
+    spacing_errors = []
+    completed_steps = 0
+
+    for step in range(max_steps):
+
+        state_tensor = torch.tensor(
+            state,
+            dtype=torch.float32,
+            device=device
+        ).unsqueeze(0)
+
+        with torch.no_grad():
+
+            if parameters is None:
+                action, _ = sac_agent.actor(state_tensor)
+
+            else:
+                action, _ = functional_call(
+                    sac_agent.actor,
+                    parameters,
+                    (state_tensor,)
+                )
+
+        action = action.cpu().numpy()[0]
+
+        next_state, reward, terminated, truncated, info = (
+            env.step(action)
+        )
+
+        total_reward += reward
+        completed_steps += 1
+
+        # Calculate actual spacing error
+        for i in range(env.N):
+
+            previous_position = (
+                env.leader_position if i == 0
+                else env.position[i-1]
+            )
+
+            spacing = (
+                previous_position - env.position[i] - 4.5
+            )
+
+            desired_spacing = (
+                5.0 + 1.5 * env.velocity[i]
+            )
+
+            spacing_errors.append(
+                spacing - desired_spacing
+            )
+
+        state = next_state
+
+        if terminated or truncated:
+            break
+
+    spacing_errors = np.asarray(spacing_errors)
+
+    return {
+        "total_reward": total_reward,
+        "mean_spacing_error": np.mean(
+            np.abs(spacing_errors)
+        ),
+        "spacing_rmse": np.sqrt(
+            np.mean(spacing_errors ** 2)
+        ),
+        "completed_steps": completed_steps
+    }
+
+
+# Evaluate original policy
+original_results = evaluate_policy(
+    env,
+    unseen_task,
+    parameters=None,
+    seed=2026
+)
+
+# Evaluate adapted policy using identical initial conditions
+adapted_results = evaluate_policy(
+    env,
+    unseen_task,
+    parameters=adapted_parameters,
+    seed=2026
+)
+
+print("ORIGINAL POLICY")
+print(original_results)
+
+print("\nADAPTED POLICY")
+print(adapted_results)

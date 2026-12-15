@@ -1,0 +1,85 @@
+
+# ==========================================
+# STEP 1F: DRIVING BEHAVIOUR FEATURE EXTRACTION
+# ==========================================
+
+import pandas as pd
+import numpy as np
+
+if "trajectory_df" not in globals():
+    raise NameError("Please recreate trajectory_df first.")
+
+features_df = trajectory_df.copy()
+
+# Ensure chronological ordering
+features_df = features_df.sort_values(
+    ["vehicle_id", "global_time"]
+).reset_index(drop=True)
+
+# 1. Acceleration magnitude
+features_df["acceleration_magnitude"] = (
+    features_df["acceleration_mps2"].abs()
+)
+
+# 2. Braking intensity
+features_df["braking_intensity"] = (
+    features_df["acceleration_mps2"].clip(upper=0).abs()
+)
+
+# 3. Positive acceleration tendency
+features_df["positive_acceleration"] = (
+    features_df["acceleration_mps2"].clip(lower=0)
+)
+
+# 4. Speed variation within each vehicle
+features_df["speed_variation"] = (
+    features_df.groupby("vehicle_id")["velocity_mps"]
+    .transform(lambda x: x.rolling(5, min_periods=2).std())
+)
+
+# 5. Acceleration variation
+features_df["acceleration_variation"] = (
+    features_df.groupby("vehicle_id")["acceleration_mps2"]
+    .transform(lambda x: x.rolling(5, min_periods=2).std())
+)
+
+# 6. Absolute jerk
+features_df["jerk_magnitude"] = (
+    features_df["jerk_mps3"].abs()
+)
+
+# 7. Time headway
+features_df["time_headway_s"] = (
+    features_df["time_headway"] * 0.3048 /
+    features_df["velocity_mps"].replace(0, np.nan)
+)
+
+# 8. Retain valid behavioural observations
+behaviour_features = [
+    "velocity_mps",
+    "spacing_m",
+    "relative_velocity_mps",
+    "acceleration_mps2",
+    "acceleration_magnitude",
+    "braking_intensity",
+    "positive_acceleration",
+    "speed_variation",
+    "acceleration_variation",
+    "jerk_magnitude",
+    "time_headway_s"
+]
+
+features_df = features_df.replace(
+    [np.inf, -np.inf], np.nan
+)
+
+print("BEHAVIOURAL FEATURE EXTRACTION COMPLETED")
+print("-----------------------------------------")
+
+print("Total observations:", len(features_df))
+
+display(
+    features_df[
+        ["vehicle_id"] + behaviour_features
+    ].describe().T
+)

@@ -1,0 +1,22 @@
+
+# ==========================================
+# VEHICLE-LEVEL BEHAVIOURAL SUMMARY
+# ==========================================
+
+vehicle_behaviour = (
+    features_df.groupby("vehicle_id")
+    .agg(
+        mean_speed=("velocity_mps", "mean"),
+        mean_spacing=("spacing_m", "mean"),
+        mean_acceleration=("acceleration_mps2", "mean"),
+        acceleration_variation=("acceleration_variation", "mean"),
+        braking_intensity=("braking_intensity", "mean"),
+        mean_jerk=("jerk_magnitude", "mean"),
+        mean_headway=("time_headway_s", "mean"),
+        observations=("global_time", "count")
+    )
+    .reset_index()
+)
+
+print("VEHICLE BEHAVIOURAL SUMMARY")
+display(vehicle_behaviour.head(15))

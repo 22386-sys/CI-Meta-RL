@@ -1,0 +1,25 @@
+
+import matplotlib.pyplot as plt
+
+plt.figure(figsize=(11, 5))
+
+for state in range(3):
+    subset = hmm_data[
+        hmm_data["hidden_state"] == state
+    ]
+
+    plt.scatter(
+        subset["global_time"] / 1000,
+        subset["velocity_mps"],
+        s=10,
+        label=f"Hidden State {state}",
+        alpha=0.6
+    )
+
+plt.xlabel("Global time (s)")
+plt.ylabel("Standardised velocity")
+plt.title("HMM-Inferred Driving Behaviour States")
+plt.legend()
+plt.grid(alpha=0.25)
+plt.tight_layout()
+plt.show()

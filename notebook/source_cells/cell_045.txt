@@ -1,0 +1,69 @@
+
+# ==========================================
+# MAML INNER-LOOP ADAPTATION
+# ==========================================
+
+INNER_LR = 1e-4
+INNER_STEPS = 2
+META_BATCH_SIZE = 128
+
+def sample_transitions(transitions, batch_size=128):
+
+    selected = random.sample(
+        transitions,
+        min(batch_size, len(transitions))
+    )
+
+    return prepare_transition_batch(selected)
+
+
+def maml_inner_adaptation(
+    agent,
+    support_data,
+    inner_lr=INNER_LR,
+    inner_steps=INNER_STEPS
+):
+
+    # Start from the shared SAC actor parameters
+    fast_parameters = {
+        name: parameter
+        for name, parameter in agent.actor.named_parameters()
+    }
+
+    states, actions, rewards, next_states, dones = (
+        sample_transitions(support_data)
+    )
+
+    adaptation_losses = []
+
+    for step in range(inner_steps):
+
+        support_loss = differentiable_actor_loss(
+            agent.actor,
+            fast_parameters,
+            states,
+            agent.critic1,
+            agent.critic2,
+            agent.alpha
+        )
+
+        gradients = torch.autograd.grad(
+            support_loss,
+            tuple(fast_parameters.values()),
+            create_graph=True
+        )
+
+        fast_parameters = {
+            name: parameter - inner_lr * gradient
+            for (name, parameter), gradient
+            in zip(fast_parameters.items(), gradients)
+        }
+
+        adaptation_losses.append(
+            support_loss.detach().item()
+        )
+
+    return fast_parameters, adaptation_losses
+
+
+print("MAML inner-loop function created.")

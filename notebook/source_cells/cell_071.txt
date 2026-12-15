@@ -1,0 +1,65 @@
+
+# ==========================================
+# TEMPORAL CONSISTENCY ENFORCEMENT
+# ==========================================
+
+def enforce_temporal_consistency(
+    current_action,
+    previous_action,
+    delta=0.5
+):
+
+    current_action = np.asarray(
+        current_action, dtype=np.float32
+    )
+
+    previous_action = np.asarray(
+        previous_action, dtype=np.float32
+    )
+
+    action_difference = (
+        current_action - previous_action
+    )
+
+    difference_norm = np.linalg.norm(
+        action_difference
+    )
+
+    if difference_norm > delta:
+
+        action_difference = (
+            action_difference
+            * delta / (difference_norm + 1e-8)
+        )
+
+    constrained_action = (
+        previous_action + action_difference
+    )
+
+    return np.clip(
+        constrained_action,
+        -3.0,
+        2.0
+    )
+
+
+# Test the constraint
+previous_action = np.array([0.0, 0.0, 0.0])
+
+proposed_action = np.array([2.0, -2.0, 1.5])
+
+constrained_action = enforce_temporal_consistency(
+    proposed_action,
+    previous_action,
+    delta=0.5
+)
+
+print("Proposed action:", proposed_action)
+print("Constrained action:", constrained_action)
+
+print(
+    "Action variation:",
+    np.linalg.norm(
+        constrained_action - previous_action
+    )
+)

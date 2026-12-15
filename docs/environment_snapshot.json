@@ -1,0 +1,14 @@
+{
+  "python_version": "3.13.18",
+  "packages_reported_in_notebook": {
+    "numpy": "2.4.6",
+    "pandas": "2.2.3",
+    "matplotlib": "3.10.0",
+    "torch": "2.14.1+cpu",
+    "scikit-learn": "1.6.1",
+    "gymnasium": "1.4.0",
+    "hmmlearn": "0.3.3",
+    "scipy": "1.16.3"
+  },
+  "note": "Versions transcribed from the notebook's saved reproducibility-audit output; verify availability and compatibility before recreating the environment."
+}

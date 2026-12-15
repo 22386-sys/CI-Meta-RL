@@ -1,0 +1,32 @@
+
+# ==========================================
+# INITIALISE DELAY-AWARE ENVIRONMENT
+# ==========================================
+
+if "env" not in globals():
+    raise NameError("Complete Step 2A first.")
+
+delay_env = DelayAwarePlatoonEnv(
+    base_env=env,
+    max_delay=0.5
+)
+
+state, info = delay_env.reset(seed=42)
+
+print("DELAY-AWARE ENVIRONMENT INITIALISED")
+print("------------------------------------")
+
+print("Original state dimensions:",
+      env.observation_space.shape)
+
+print("Delay-aware state dimensions:",
+      delay_env.observation_space.shape)
+
+print("Action dimensions:",
+      delay_env.action_space.shape)
+
+print("Communication delay:",
+      info["communication_delay_s"], "seconds")
+
+print("\nInitial observation:")
+print(state)

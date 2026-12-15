@@ -1,0 +1,36 @@
+
+# ==========================================
+# COMMUNICATION DELAY VERIFICATION
+# ==========================================
+
+delay_results = []
+
+for episode in range(20):
+
+    state, info = delay_env.reset(
+        seed=100 + episode
+    )
+
+    delay_results.append(
+        info["communication_delay_s"]
+    )
+
+print("COMMUNICATION DELAY TEST")
+print("-------------------------")
+
+print("Minimum delay:",
+      min(delay_results), "seconds")
+
+print("Maximum delay:",
+      max(delay_results), "seconds")
+
+print("Observed delay values:",
+      sorted(set(delay_results)))
+
+print("\nDelay distribution:")
+print(
+    np.unique(
+        delay_results,
+        return_counts=True
+    )
+)

@@ -1,0 +1,602 @@
+{
+  "source_notebook": "Copy_of_CI_Meta_RL_Complete_Implementation.ipynb",
+  "cell_count": 99,
+  "code_cell_count": 64,
+  "extracted_code_cells": [
+    {
+      "cell_index": 0,
+      "filename": "cell_000.py",
+      "execution_count": 1,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 36,
+      "output_count": 2
+    },
+    {
+      "cell_index": 1,
+      "filename": "cell_001.py",
+      "execution_count": 2,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 41,
+      "output_count": 4
+    },
+    {
+      "cell_index": 2,
+      "filename": "cell_002.py",
+      "execution_count": 3,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 91,
+      "output_count": 3
+    },
+    {
+      "cell_index": 3,
+      "filename": "cell_003.py",
+      "execution_count": 4,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 14,
+      "output_count": 1
+    },
+    {
+      "cell_index": 4,
+      "filename": "cell_004.py",
+      "execution_count": 5,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 59,
+      "output_count": 2
+    },
+    {
+      "cell_index": 5,
+      "filename": "cell_005.py",
+      "execution_count": 6,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 85,
+      "output_count": 2
+    },
+    {
+      "cell_index": 6,
+      "filename": "cell_006.py",
+      "execution_count": 7,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 22,
+      "output_count": 2
+    },
+    {
+      "cell_index": 8,
+      "filename": "cell_008.py",
+      "execution_count": 8,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 49,
+      "output_count": 3
+    },
+    {
+      "cell_index": 10,
+      "filename": "cell_010.py",
+      "execution_count": 9,
+      "notebook_magics_removed_from_py_fragment": [
+        "!pip -q install hmmlearn"
+      ],
+      "source_lines": 2,
+      "output_count": 0
+    },
+    {
+      "cell_index": 12,
+      "filename": "cell_012.py",
+      "execution_count": 10,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 55,
+      "output_count": 2
+    },
+    {
+      "cell_index": 14,
+      "filename": "cell_014.py",
+      "execution_count": 11,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 17,
+      "output_count": 2
+    },
+    {
+      "cell_index": 16,
+      "filename": "cell_016.py",
+      "execution_count": 12,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 25,
+      "output_count": 1
+    },
+    {
+      "cell_index": 18,
+      "filename": "cell_018.py",
+      "execution_count": 13,
+      "notebook_magics_removed_from_py_fragment": [
+        "!pip -q install gymnasium"
+      ],
+      "source_lines": 1,
+      "output_count": 0
+    },
+    {
+      "cell_index": 19,
+      "filename": "cell_019.py",
+      "execution_count": 14,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 258,
+      "output_count": 1
+    },
+    {
+      "cell_index": 20,
+      "filename": "cell_020.py",
+      "execution_count": 15,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 26,
+      "output_count": 1
+    },
+    {
+      "cell_index": 22,
+      "filename": "cell_022.py",
+      "execution_count": 16,
+      "notebook_magics_removed_from_py_fragment": [
+        "!pip -q install torch"
+      ],
+      "source_lines": 22,
+      "output_count": 1
+    },
+    {
+      "cell_index": 24,
+      "filename": "cell_024.py",
+      "execution_count": 17,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 78,
+      "output_count": 1
+    },
+    {
+      "cell_index": 26,
+      "filename": "cell_026.py",
+      "execution_count": 18,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 52,
+      "output_count": 1
+    },
+    {
+      "cell_index": 28,
+      "filename": "cell_028.py",
+      "execution_count": 19,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 201,
+      "output_count": 1
+    },
+    {
+      "cell_index": 30,
+      "filename": "cell_030.py",
+      "execution_count": 20,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 35,
+      "output_count": 1
+    },
+    {
+      "cell_index": 32,
+      "filename": "cell_032.py",
+      "execution_count": 21,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 47,
+      "output_count": 1
+    },
+    {
+      "cell_index": 34,
+      "filename": "cell_034.py",
+      "execution_count": 22,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 39,
+      "output_count": 1
+    },
+    {
+      "cell_index": 36,
+      "filename": "cell_036.py",
+      "execution_count": 23,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 23,
+      "output_count": 1
+    },
+    {
+      "cell_index": 38,
+      "filename": "cell_038.py",
+      "execution_count": 24,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 61,
+      "output_count": 1
+    },
+    {
+      "cell_index": 40,
+      "filename": "cell_040.py",
+      "execution_count": 25,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 31,
+      "output_count": 1
+    },
+    {
+      "cell_index": 42,
+      "filename": "cell_042.py",
+      "execution_count": 26,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 23,
+      "output_count": 1
+    },
+    {
+      "cell_index": 43,
+      "filename": "cell_043.py",
+      "execution_count": 27,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 26,
+      "output_count": 1
+    },
+    {
+      "cell_index": 44,
+      "filename": "cell_044.py",
+      "execution_count": 28,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 69,
+      "output_count": 0
+    },
+    {
+      "cell_index": 45,
+      "filename": "cell_045.py",
+      "execution_count": 29,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 69,
+      "output_count": 1
+    },
+    {
+      "cell_index": 47,
+      "filename": "cell_047.py",
+      "execution_count": 30,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 95,
+      "output_count": 1
+    },
+    {
+      "cell_index": 49,
+      "filename": "cell_049.py",
+      "execution_count": 31,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 30,
+      "output_count": 1
+    },
+    {
+      "cell_index": 51,
+      "filename": "cell_051.py",
+      "execution_count": 32,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 40,
+      "output_count": 1
+    },
+    {
+      "cell_index": 53,
+      "filename": "cell_053.py",
+      "execution_count": 33,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 22,
+      "output_count": 1
+    },
+    {
+      "cell_index": 55,
+      "filename": "cell_055.py",
+      "execution_count": 34,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 22,
+      "output_count": 1
+    },
+    {
+      "cell_index": 57,
+      "filename": "cell_057.py",
+      "execution_count": 35,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 21,
+      "output_count": 1
+    },
+    {
+      "cell_index": 59,
+      "filename": "cell_059.py",
+      "execution_count": 36,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 112,
+      "output_count": 1
+    },
+    {
+      "cell_index": 61,
+      "filename": "cell_061.py",
+      "execution_count": 37,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 49,
+      "output_count": 2
+    },
+    {
+      "cell_index": 63,
+      "filename": "cell_063.py",
+      "execution_count": 38,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 35,
+      "output_count": 1
+    },
+    {
+      "cell_index": 65,
+      "filename": "cell_065.py",
+      "execution_count": 39,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 127,
+      "output_count": 1
+    },
+    {
+      "cell_index": 67,
+      "filename": "cell_067.py",
+      "execution_count": 40,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 32,
+      "output_count": 1
+    },
+    {
+      "cell_index": 68,
+      "filename": "cell_068.py",
+      "execution_count": 41,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 36,
+      "output_count": 1
+    },
+    {
+      "cell_index": 69,
+      "filename": "cell_069.py",
+      "execution_count": 42,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 36,
+      "output_count": 1
+    },
+    {
+      "cell_index": 70,
+      "filename": "cell_070.py",
+      "execution_count": 43,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 39,
+      "output_count": 1
+    },
+    {
+      "cell_index": 71,
+      "filename": "cell_071.py",
+      "execution_count": 44,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 65,
+      "output_count": 1
+    },
+    {
+      "cell_index": 73,
+      "filename": "cell_073.py",
+      "execution_count": 45,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 30,
+      "output_count": 1
+    },
+    {
+      "cell_index": 75,
+      "filename": "cell_075.py",
+      "execution_count": 46,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 106,
+      "output_count": 1
+    },
+    {
+      "cell_index": 77,
+      "filename": "cell_077.py",
+      "execution_count": 47,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 352,
+      "output_count": 3
+    },
+    {
+      "cell_index": 79,
+      "filename": "cell_079.py",
+      "execution_count": 48,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 160,
+      "output_count": 1
+    },
+    {
+      "cell_index": 81,
+      "filename": "cell_081.py",
+      "execution_count": 49,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 98,
+      "output_count": 1
+    },
+    {
+      "cell_index": 83,
+      "filename": "cell_083.py",
+      "execution_count": 50,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 14,
+      "output_count": 1
+    },
+    {
+      "cell_index": 84,
+      "filename": "cell_084.py",
+      "execution_count": 51,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 140,
+      "output_count": 1
+    },
+    {
+      "cell_index": 85,
+      "filename": "cell_085.py",
+      "execution_count": 52,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 90,
+      "output_count": 3
+    },
+    {
+      "cell_index": 86,
+      "filename": "cell_086.py",
+      "execution_count": 53,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 370,
+      "output_count": 8
+    },
+    {
+      "cell_index": 87,
+      "filename": "cell_087.py",
+      "execution_count": 54,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 106,
+      "output_count": 3
+    },
+    {
+      "cell_index": 88,
+      "filename": "cell_088.py",
+      "execution_count": 55,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 396,
+      "output_count": 3
+    },
+    {
+      "cell_index": 89,
+      "filename": "cell_089.py",
+      "execution_count": 56,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 232,
+      "output_count": 10
+    },
+    {
+      "cell_index": 90,
+      "filename": "cell_090.py",
+      "execution_count": 57,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 430,
+      "output_count": 8
+    },
+    {
+      "cell_index": 92,
+      "filename": "cell_092.py",
+      "execution_count": 58,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 494,
+      "output_count": 8
+    },
+    {
+      "cell_index": 93,
+      "filename": "cell_093.py",
+      "execution_count": 59,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 375,
+      "output_count": 4
+    },
+    {
+      "cell_index": 94,
+      "filename": "cell_094.py",
+      "execution_count": 60,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 184,
+      "output_count": 5
+    },
+    {
+      "cell_index": 95,
+      "filename": "cell_095.py",
+      "execution_count": 61,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 250,
+      "output_count": 5
+    },
+    {
+      "cell_index": 96,
+      "filename": "cell_096.py",
+      "execution_count": 62,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 234,
+      "output_count": 1
+    },
+    {
+      "cell_index": 97,
+      "filename": "cell_097.py",
+      "execution_count": 63,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 401,
+      "output_count": 15
+    },
+    {
+      "cell_index": 98,
+      "filename": "cell_098.py",
+      "execution_count": 64,
+      "notebook_magics_removed_from_py_fragment": [],
+      "source_lines": 134,
+      "output_count": 1
+    }
+  ],
+  "component_grouping": {
+    "preprocessing/ngsim_pipeline.py": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "intention_inference/hmm_pipeline.py": [
+      8,
+      10,
+      12,
+      14,
+      16,
+      81,
+      83,
+      85
+    ],
+    "simulation/platoon_environment.py": [
+      19,
+      20
+    ],
+    "meta_rl_controller/sac_components.py": [
+      22,
+      24,
+      26,
+      28,
+      30,
+      32
+    ],
+    "meta_rl_controller/maml_training.py": [
+      34,
+      36,
+      38,
+      40,
+      42,
+      43,
+      44,
+      45,
+      47,
+      49,
+      51,
+      53,
+      55,
+      57,
+      59,
+      61,
+      63
+    ],
+    "delay_aware_control/delay_aware_controller.py": [
+      65,
+      67,
+      68,
+      69,
+      70,
+      71,
+      73,
+      75,
+      77
+    ],
+    "evaluation/experiments_and_audits.py": [
+      79,
+      86,
+      87,
+      88,
+      89,
+      90,
+      92,
+      93,
+      94,
+      95,
+      96,
+      97
+    ]
+  },
+  "status": "first-pass extraction; requires refactoring and clean-runtime tests"
+}

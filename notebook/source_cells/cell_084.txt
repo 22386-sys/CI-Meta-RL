@@ -1,0 +1,140 @@
+
+# ==========================================================
+# STEP 2I.4: AUTOMATIC ENVIRONMENT DETECTION AND INSPECTION
+# ==========================================================
+
+import numpy as np
+import inspect
+
+print("=" * 65)
+print("CI-META-RL ENVIRONMENT INSPECTION")
+print("=" * 65)
+
+# 1. Find all existing environment objects
+environment_candidates = {}
+
+for variable_name, variable in list(globals().items()):
+
+    if (
+        hasattr(variable, "observation_space")
+        and hasattr(variable, "action_space")
+        and hasattr(variable.observation_space, "shape")
+    ):
+        shape = variable.observation_space.shape
+
+        if shape in [(27,), (30,)]:
+            environment_candidates[variable_name] = variable
+
+# 2. Identify environments by dimensions
+original_matches = {
+    name: env
+    for name, env in environment_candidates.items()
+    if env.observation_space.shape == (27,)
+}
+
+delay_matches = {
+    name: env
+    for name, env in environment_candidates.items()
+    if env.observation_space.shape == (30,)
+}
+
+print("\nAVAILABLE ENVIRONMENTS")
+print("-" * 45)
+
+for name, env in environment_candidates.items():
+    print(
+        f"{name}: Observation={env.observation_space.shape}, "
+        f"Action={env.action_space.shape}"
+    )
+
+# 3. Select environments
+if not original_matches:
+    raise NameError(
+        "No 27-dimensional original environment found. "
+        "Please rerun the original environment creation cell."
+    )
+
+if not delay_matches:
+    raise NameError(
+        "No 30-dimensional delay-aware environment found. "
+        "Please rerun the delay-aware environment creation cell."
+    )
+
+if len(original_matches) > 1:
+    print("\nMultiple original environments detected:",
+          list(original_matches.keys()))
+
+if len(delay_matches) > 1:
+    print("\nMultiple delay-aware environments detected:",
+          list(delay_matches.keys()))
+
+# Prefer the previously established delay_env variable
+original_name = next(iter(original_matches))
+delay_name = (
+    "delay_env" if "delay_env" in delay_matches
+    else next(iter(delay_matches))
+)
+
+original_env = original_matches[original_name]
+delay_env = delay_matches[delay_name]
+
+print("\nSELECTED ENVIRONMENTS")
+print("Original:", original_name)
+print("Delay-aware:", delay_name)
+
+# 4. Inspect environment implementation
+for name, env in [
+    ("Original", original_env),
+    ("Delay-aware", delay_env)
+]:
+
+    print("\n" + "=" * 65)
+    print(name.upper(), "ENVIRONMENT")
+    print("=" * 65)
+
+    print("Class:", type(env).__name__)
+    print("Observation:", env.observation_space)
+    print("Action:", env.action_space)
+
+    for method_name in [
+        "_get_obs",
+        "_get_observation",
+        "get_observation",
+        "reset",
+        "step"
+    ]:
+
+        method = getattr(env, method_name, None)
+
+        if callable(method):
+
+            print(f"\n--- {method_name} ---")
+
+            try:
+                print(inspect.getsource(method)[:5000])
+            except (OSError, TypeError):
+                print("Source unavailable.")
+
+# 5. Test observations
+for name, env in [
+    ("Original", original_env),
+    ("Delay-aware", delay_env)
+]:
+
+    observation, info = env.reset(seed=123)
+
+    observation = np.asarray(
+        observation,
+        dtype=np.float32
+    )
+
+    print("\n" + name, "OBSERVATION TEST")
+    print("Shape:", observation.shape)
+    print("Finite:", np.all(np.isfinite(observation)))
+    print("Minimum:", np.min(observation))
+    print("Maximum:", np.max(observation))
+    print("Observation:", observation)
+
+print("\n" + "=" * 65)
+print("ENVIRONMENT INSPECTION COMPLETED SUCCESSFULLY")
+print("=" * 65)

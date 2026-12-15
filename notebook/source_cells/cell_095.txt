@@ -1,0 +1,250 @@
+
+# ==========================================================
+# STEP 2N.1: FINAL MANUSCRIPT CLAIM AUDIT
+# ==========================================================
+
+import numpy as np
+import pandas as pd
+import os
+
+print("=" * 70)
+print("CI-META-RL MANUSCRIPT CLAIM VALIDATION")
+print("=" * 70)
+
+# ----------------------------------------------------------
+# 1. CHECK AVAILABLE EXPERIMENTAL RESULTS
+# ----------------------------------------------------------
+
+result_variables = {
+    "Final evaluation": "evaluation_df",
+    "Baseline comparison": "benchmark_df",
+    "Delay robustness": "delay_episode_df",
+    "Unseen traffic generalisation": "generalisation_df",
+    "Intention classification": "metrics_df",
+    "HMM state distribution": "state_distribution"
+}
+
+availability = []
+
+for description, variable in result_variables.items():
+
+    available = (
+        variable in globals()
+        and isinstance(globals()[variable], pd.DataFrame)
+    )
+
+    availability.append({
+        "Experiment": description,
+        "Available": available,
+        "Records": (
+            len(globals()[variable])
+            if available else 0
+        )
+    })
+
+availability_df = pd.DataFrame(availability)
+
+print("\nEXPERIMENTAL DATA AVAILABILITY")
+display(availability_df)
+
+# ----------------------------------------------------------
+# 2. VERIFY BASELINE RESULTS
+# ----------------------------------------------------------
+
+if "benchmark_df" in globals():
+
+    df = benchmark_df.copy()
+
+    print("\nBASELINE RESULTS")
+
+    if "Controller" in df.columns:
+        print("Controllers:", df["Controller"].tolist())
+
+    for column in [
+        "Spacing_MAE",
+        "Acceleration_Variance",
+        "Energy_Proxy",
+        "Disturbance_Gain"
+    ]:
+
+        if column in df.columns:
+
+            print(
+                f"{column}:",
+                df[column].to_dict()
+            )
+
+# ----------------------------------------------------------
+# 3. VERIFY FINAL EVALUATION RESULTS
+# ----------------------------------------------------------
+
+if "evaluation_df" in globals():
+
+    df = evaluation_df.copy()
+
+    print("\nFINAL EVALUATION MEANS")
+
+    for column in [
+        "Spacing_MAE",
+        "Acceleration_Variance",
+        "Energy_Proxy",
+        "Empirical_Disturbance_Gain"
+    ]:
+
+        if column in df.columns:
+
+            print(
+                column,
+                "=",
+                round(float(df[column].mean()), 6)
+            )
+
+# ----------------------------------------------------------
+# 4. VERIFY COMMUNICATION DELAY RESULTS
+# ----------------------------------------------------------
+
+if "delay_episode_df" in globals():
+
+    df = delay_episode_df.copy()
+
+    print("\nCOMMUNICATION DELAY RESULTS")
+
+    if "Actual_Delay_s" in df.columns:
+
+        for delay, group in df.groupby("Actual_Delay_s"):
+
+            print(
+                f"Delay {delay:.3f}s | "
+                f"Spacing MAE: "
+                f"{group['Spacing_MAE'].mean():.5f} | "
+                f"Disturbance gain: "
+                f"{group['Disturbance_Gain'].mean():.5f}"
+            )
+
+# ----------------------------------------------------------
+# 5. VERIFY GENERALISATION RESULTS
+# ----------------------------------------------------------
+
+if "generalisation_df" in globals():
+
+    df = generalisation_df.copy()
+
+    print("\nGENERALISATION RESULTS")
+
+    if "Traffic_Task" in df.columns:
+
+        for task, group in df.groupby("Traffic_Task"):
+
+            print(
+                task,
+                "| Mean spacing MAE:",
+                round(
+                    float(group["Spacing_MAE"].mean()),
+                    6
+                )
+            )
+
+# ----------------------------------------------------------
+# 6. VERIFY INTENTION CLASSIFICATION
+# ----------------------------------------------------------
+
+if "metrics_df" in globals():
+
+    df = metrics_df.copy()
+
+    print("\nINTENTION CLASSIFICATION RESULTS")
+
+    display(df)
+
+    print(
+        "Note: Classification results require "
+        "independent reference labels."
+    )
+
+# ----------------------------------------------------------
+# 7. CHECK DATASET AVAILABILITY
+# ----------------------------------------------------------
+
+dataset_variables = {
+    "HighD": [
+        "highd_df",
+        "highd_data",
+        "highD_df"
+    ],
+    "NGSIM": [
+        "trajectory_df",
+        "ngsim_df",
+        "ngsim_data"
+    ],
+    "Waymo": [
+        "waymo_df",
+        "waymo_data"
+    ]
+}
+
+print("\nDATASET AVAILABILITY")
+
+for dataset, names in dataset_variables.items():
+
+    available = [
+        name for name in names
+        if isinstance(globals().get(name), pd.DataFrame)
+    ]
+
+    print(
+        dataset,
+        ":",
+        available if available else "Not confirmed"
+    )
+
+# ----------------------------------------------------------
+# 8. MANUSCRIPT CLAIM REGISTER
+# ----------------------------------------------------------
+
+manuscript_claims = pd.DataFrame([
+    ["HighD intention accuracy", 91, "Independent labelled test"],
+    ["NGSIM intention accuracy", 87, "Independent labelled test"],
+    ["Waymo intention accuracy", 89, "Independent labelled test"],
+    ["Spacing error", 0.217, "Final evaluation"],
+    ["Acceleration variance", 0.189, "Final evaluation"],
+    ["Energy consumption", 1.77, "Physical energy validation"],
+    ["String stability index", 0.91, "Formal stability evaluation"],
+    ["Unseen traffic degradation (%)", 5.6, "Held-out experiment"],
+    ["String stability under delay", 0.94, "Formal delay stability evaluation"]
+], columns=[
+    "Manuscript Claim",
+    "Reported Value",
+    "Required Evidence"
+])
+
+manuscript_claims["Validation Status"] = (
+    "Not yet independently verified"
+)
+
+print("\nMANUSCRIPT CLAIM REGISTER")
+display(manuscript_claims)
+
+# ----------------------------------------------------------
+# 9. SAVE AUDIT REPORT
+# ----------------------------------------------------------
+
+output_dir = "CI_Meta_RL_Manuscript_Audit"
+
+os.makedirs(output_dir, exist_ok=True)
+
+availability_df.to_csv(
+    os.path.join(output_dir, "Experiment_Availability.csv"),
+    index=False
+)
+
+manuscript_claims.to_csv(
+    os.path.join(output_dir, "Manuscript_Claim_Register.csv"),
+    index=False
+)
+
+print("\n" + "=" * 70)
+print("MANUSCRIPT AUDIT COMPLETED")
+print("=" * 70)
+
+print("Audit files saved:", output_dir)
+print("No unsupported research claims have been verified.")

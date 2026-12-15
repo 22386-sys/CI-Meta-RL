@@ -1,0 +1,22 @@
+
+# ==========================================
+# STEP 2B: SAC LIBRARY SETUP
+# ==========================================
+
+!pip -q install torch
+
+import torch
+import torch.nn as nn
+import torch.optim as optim
+import torch.nn.functional as F
+
+import numpy as np
+import random
+from collections import deque
+
+device = torch.device(
+    "cuda" if torch.cuda.is_available() else "cpu"
+)
+
+print("PyTorch version:", torch.__version__)
+print("Training device:", device)

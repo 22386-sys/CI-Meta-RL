@@ -1,0 +1,49 @@
+
+# ==========================================
+# PERFORMANCE COMPARISON
+# ==========================================
+
+comparison_df = pd.DataFrame(
+    [
+        {
+            "Policy": "Original SAC",
+            **original_results
+        },
+        {
+            "Policy": "MAML-adapted SAC",
+            **adapted_results
+        }
+    ]
+)
+
+display(comparison_df.round(4))
+
+reward_change = (
+    adapted_results["total_reward"]
+    - original_results["total_reward"]
+)
+
+spacing_improvement = (
+    original_results["spacing_rmse"]
+    - adapted_results["spacing_rmse"]
+)
+
+print("\nADAPTATION PERFORMANCE")
+print("----------------------")
+
+print(
+    "Reward change:",
+    round(reward_change, 4)
+)
+
+print(
+    "Spacing RMSE improvement:",
+    round(spacing_improvement, 4)
+)
+
+if spacing_improvement > 0:
+    print("Spacing RMSE improved after adaptation.")
+elif spacing_improvement < 0:
+    print("Spacing RMSE worsened after adaptation.")
+else:
+    print("No change in spacing RMSE.")

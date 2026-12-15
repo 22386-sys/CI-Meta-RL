@@ -1,0 +1,59 @@
+
+import pandas as pd
+import numpy as np
+
+# Recreate trajectory dataset from cleaned NGSIM data
+if "ngsim_clean" not in globals():
+    raise NameError(
+        "ngsim_clean is missing. Please rerun Step 1D first."
+    )
+
+trajectory_df = ngsim_clean.copy()
+
+trajectory_df = trajectory_df.sort_values(
+    ["vehicle_id", "global_time"]
+).reset_index(drop=True)
+
+# Relative velocity using available preceding vehicle data
+leader_data = trajectory_df[
+    ["global_time", "vehicle_id", "velocity_mps"]
+].copy()
+
+leader_data = leader_data.rename(columns={
+    "vehicle_id": "preceding",
+    "velocity_mps": "preceding_velocity_mps"
+})
+
+trajectory_df = trajectory_df.merge(
+    leader_data,
+    on=["global_time", "preceding"],
+    how="left"
+)
+
+trajectory_df["relative_velocity_mps"] = (
+    trajectory_df["preceding_velocity_mps"]
+    - trajectory_df["velocity_mps"]
+)
+
+# Acceleration variation
+trajectory_df["acceleration_change"] = (
+    trajectory_df.groupby("vehicle_id")[
+        "acceleration_mps2"
+    ].diff()
+)
+
+# Jerk
+trajectory_df["time_difference"] = (
+    trajectory_df.groupby("vehicle_id")["time_s"].diff()
+)
+
+trajectory_df["jerk_mps3"] = (
+    trajectory_df["acceleration_change"]
+    / trajectory_df["time_difference"]
+)
+
+print("Trajectory dataset successfully recreated.")
+print("Records:", len(trajectory_df))
+print("Vehicles:", trajectory_df["vehicle_id"].nunique())
+
+display(trajectory_df.head())

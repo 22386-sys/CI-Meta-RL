@@ -1,0 +1,21 @@
+
+# ==========================================
+# UNSEEN-TASK POLICY ADAPTATION
+# ==========================================
+
+adapted_parameters, unseen_support_losses = (
+    maml_inner_adaptation(
+        agent=sac_agent,
+        support_data=support_unseen,
+        inner_lr=INNER_LR,
+        inner_steps=INNER_STEPS
+    )
+)
+
+print("UNSEEN TASK ADAPTATION COMPLETED")
+print("--------------------------------")
+
+for i, loss in enumerate(unseen_support_losses):
+    print(f"Adaptation step {i+1}: {loss:.6f}")
+
+print("\nOriginal actor parameters preserved.")

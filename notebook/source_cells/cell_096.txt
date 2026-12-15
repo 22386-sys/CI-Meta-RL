@@ -1,0 +1,234 @@
+
+# ==========================================================
+# STEP 2O.1: CI-META-RL RESEARCH REPRODUCIBILITY PACKAGE
+# ==========================================================
+
+import os
+import json
+import zipfile
+import hashlib
+from datetime import datetime
+from pathlib import Path
+
+# ----------------------------------------------------------
+# 1. CONFIGURATION
+# ----------------------------------------------------------
+
+ROOT = Path("/content")
+
+PACKAGE_DIR = ROOT / "CI_Meta_RL_Research_Package"
+PACKAGE_DIR.mkdir(exist_ok=True)
+
+ZIP_PATH = ROOT / "CI_Meta_RL_Complete_Research_Package.zip"
+
+# Directories containing previous experimental outputs
+TARGET_DIRS = [
+    "CI_Meta_RL_Final_Results",
+    "CI_Meta_RL_Delay_Validation",
+    "CI_Meta_RL_Generalisation",
+    "CI_Meta_RL_Intention_Evaluation",
+    "CI_Meta_RL_Manuscript_Audit"
+]
+
+# ----------------------------------------------------------
+# 2. FILE DISCOVERY
+# ----------------------------------------------------------
+
+print("=" * 65)
+print("CI-META-RL RESEARCH PACKAGE PREPARATION")
+print("=" * 65)
+
+discovered_files = []
+
+for directory in TARGET_DIRS:
+
+    folder = ROOT / directory
+
+    if folder.exists():
+
+        for file in folder.rglob("*"):
+
+            if file.is_file():
+                discovered_files.append(file)
+
+        print("AVAILABLE:", directory)
+
+    else:
+
+        print("NOT FOUND:", directory)
+
+# Also collect previously saved root-level experimental CSV files
+root_csv_files = [
+    ROOT / "CI_Meta_RL_Final_Evaluation.csv",
+    ROOT / "CI_Meta_RL_Baseline_Comparison.csv",
+    ROOT / "CI_Meta_RL_Baseline_Inventory.csv"
+]
+
+for file in root_csv_files:
+
+    if file.exists():
+        discovered_files.append(file)
+
+# Remove duplicate paths
+discovered_files = list(
+    dict.fromkeys(discovered_files)
+)
+
+# ----------------------------------------------------------
+# 3. CLASSIFY EXPERIMENTAL FILES
+# ----------------------------------------------------------
+
+manifest = []
+
+for file in discovered_files:
+
+    relative_path = str(file.relative_to(ROOT))
+
+    extension = file.suffix.lower()
+
+    if extension == ".csv":
+        category = "Experimental data"
+
+    elif extension in [".png", ".pdf", ".svg"]:
+        category = "Research figures"
+
+    elif extension in [".pt", ".pth", ".pkl", ".joblib"]:
+        category = "Model or serialized data"
+
+    elif extension in [".json", ".txt"]:
+        category = "Documentation"
+
+    else:
+        category = "Other research file"
+
+    digest = hashlib.sha256(
+        file.read_bytes()
+    ).hexdigest()
+
+    manifest.append({
+        "filename": file.name,
+        "path": relative_path,
+        "category": category,
+        "size_bytes": file.stat().st_size,
+        "sha256": digest
+    })
+
+# ----------------------------------------------------------
+# 4. CREATE REPRODUCIBILITY MANIFEST
+# ----------------------------------------------------------
+
+report = {
+    "project": "Cognitive Intention-Aware Meta-Reinforcement Learning",
+    "framework": "CI-Meta-RL",
+    "programming_language": "Python",
+    "generated": datetime.now().isoformat(),
+    "files_discovered": len(manifest),
+    "experimental_components": [
+        "HMM intention inference",
+        "SAC control",
+        "MAML meta-learning",
+        "Delay-aware control",
+        "Baseline comparison",
+        "Communication-delay evaluation",
+        "Traffic generalisation",
+        "Manuscript claim validation"
+    ],
+    "files": manifest
+}
+
+manifest_path = PACKAGE_DIR / "reproducibility_manifest.json"
+
+with open(manifest_path, "w") as f:
+    json.dump(report, f, indent=4)
+
+# ----------------------------------------------------------
+# 5. CREATE README
+# ----------------------------------------------------------
+
+readme = """
+CI-META-RL RESEARCH REPRODUCIBILITY PACKAGE
+============================================
+
+Research:
+Cognitive Intention-Aware Meta-Reinforcement Learning
+for Mixed-Vehicle Platooning
+
+Programming language:
+Python
+
+Contents:
+1. Experimental CSV files
+2. Publication figures
+3. Baseline comparisons
+4. Communication-delay experiments
+5. Traffic generalisation experiments
+6. HMM intention evaluation
+7. Manuscript claim audit
+8. Reproducibility manifest
+
+IMPORTANT:
+The presence of an output file does not independently
+validate its scientific correctness.
+
+Model checkpoints, complete source code, dataset licences,
+dependency versions and independent ground-truth labels
+must be verified separately before publication.
+
+Only discovered files are included.
+Missing files have not been fabricated.
+"""
+
+readme_path = PACKAGE_DIR / "README.txt"
+
+readme_path.write_text(readme)
+
+# ----------------------------------------------------------
+# 6. CREATE ZIP PACKAGE
+# ----------------------------------------------------------
+
+with zipfile.ZipFile(
+    ZIP_PATH,
+    "w",
+    compression=zipfile.ZIP_DEFLATED
+) as archive:
+
+    archive.write(
+        manifest_path,
+        arcname="reproducibility_manifest.json"
+    )
+
+    archive.write(
+        readme_path,
+        arcname="README.txt"
+    )
+
+    for file in discovered_files:
+
+        archive.write(
+            file,
+            arcname=str(file.relative_to(ROOT))
+        )
+
+# ----------------------------------------------------------
+# 7. FINAL PACKAGE SUMMARY
+# ----------------------------------------------------------
+
+print("\n" + "=" * 65)
+print("RESEARCH PACKAGE COMPLETED")
+print("=" * 65)
+
+print("Files collected:", len(discovered_files))
+print("Manifest:", manifest_path)
+print("ZIP package:", ZIP_PATH)
+
+print("\nFILE INVENTORY")
+
+for item in manifest:
+    print(
+        f"{item['category']}: {item['filename']}"
+    )
+
+print("\nPackage size (MB):",
+      round(ZIP_PATH.stat().st_size / (1024**2), 3))
+
+print("\nSTEP 2O.1 COMPLETED.")

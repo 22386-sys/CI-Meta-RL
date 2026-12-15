@@ -1,0 +1,494 @@
+
+# ==========================================================
+# STEP 2M.2: UNSEEN TRAFFIC GENERALISATION EXPERIMENT
+# ==========================================================
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import os
+import torch
+
+# ----------------------------------------------------------
+# 1. CONFIGURATION
+# ----------------------------------------------------------
+
+N_EPISODES = 5
+MAX_STEPS = 500
+TEST_DELAY = 0.1
+MIN_STATE_SAMPLES = 10
+
+agent = delay_sac_agent
+evaluation_env = delay_env
+base_env = evaluation_env.base_env
+
+DT = float(base_env.dt)
+ACTION_DELTA = globals().get("ACTION_DELTA_EVAL", 0.5)
+
+OUTPUT_DIR = "CI_Meta_RL_Generalisation"
+os.makedirs(OUTPUT_DIR, exist_ok=True)
+
+print("=" * 65)
+print("UNSEEN TRAFFIC GENERALISATION EXPERIMENT")
+print("=" * 65)
+
+# ----------------------------------------------------------
+# 2. VALIDATE HMM POSTERIORS
+# ----------------------------------------------------------
+
+if "hmm_posteriors" not in globals():
+
+    raise NameError(
+        "hmm_posteriors not found. Run the HMM integration "
+        "and delay-validation preparation cells first."
+    )
+
+posterior_data = np.asarray(
+    hmm_posteriors,
+    dtype=np.float32
+)
+
+if posterior_data.ndim != 2 or posterior_data.shape[1] != 3:
+    raise ValueError(
+        "Expected an HMM posterior matrix with three states."
+    )
+
+if not np.all(np.isfinite(posterior_data)):
+    raise ValueError("HMM posterior data contains non-finite values.")
+
+posterior_data = np.clip(posterior_data, 0, 1)
+
+posterior_data /= posterior_data.sum(
+    axis=1, keepdims=True
+)
+
+# ----------------------------------------------------------
+# 3. CONSTRUCT REFERENCE AND HELD-OUT TASKS
+# ----------------------------------------------------------
+
+dominant_states = np.argmax(
+    posterior_data, axis=1
+)
+
+task_distributions = {
+    "Reference_Mixed": posterior_data
+}
+
+for state in range(3):
+
+    state_data = posterior_data[
+        dominant_states == state
+    ]
+
+    if len(state_data) >= MIN_STATE_SAMPLES:
+
+        task_distributions[
+            f"HMM_State_{state + 1}_Dominant"
+        ] = state_data
+
+    else:
+
+        print(
+            f"State {state + 1} skipped: "
+            f"only {len(state_data)} samples."
+        )
+
+print("\nTRAFFIC TASK DISTRIBUTIONS")
+
+for name, data in task_distributions.items():
+
+    print(
+        f"{name}: {len(data)} posterior observations"
+    )
+
+# ----------------------------------------------------------
+# 4. FIXED-DELAY EVALUATION FUNCTION
+# ----------------------------------------------------------
+
+def run_generalisation_episode(
+    task_name,
+    task_data,
+    episode_number
+):
+
+    # Install task-specific HMM distribution
+    base_env.intention_data = task_data.copy()
+
+    state, info = evaluation_env.reset(
+        seed=25000 + episode_number
+    )
+
+    # Fix communication delay for this episode
+    requested_delay_steps = int(
+        round(TEST_DELAY / DT)
+    )
+
+    evaluation_env.delay_steps = min(
+        requested_delay_steps,
+        evaluation_env.max_delay_steps
+    )
+
+    state = evaluation_env._get_delayed_observation()
+
+    total_reward = 0.0
+    spacing_errors = []
+    acceleration_values = []
+    energy_values = []
+
+    leader_history = []
+    follower_history = []
+
+    previous_velocity = None
+    previous_action = np.zeros(3, dtype=np.float32)
+
+    terminated = False
+    truncated = False
+    steps = 0
+
+    while not (terminated or truncated):
+
+        # Generate SAC policy action
+        action = agent.select_action(state)
+
+        if isinstance(action, torch.Tensor):
+            action = action.detach().cpu().numpy()
+
+        action = np.asarray(
+            action, dtype=np.float32
+        ).reshape(3)
+
+        # Enforce temporal consistency
+        action = np.clip(
+            action,
+            previous_action - ACTION_DELTA,
+            previous_action + ACTION_DELTA
+        )
+
+        action = np.clip(
+            action,
+            evaluation_env.action_space.low,
+            evaluation_env.action_space.high
+        ).astype(np.float32)
+
+        # Execute simulation
+        next_state, reward, terminated, truncated, info = (
+            evaluation_env.step(action)
+        )
+
+        positions = base_env.position.copy()
+        velocities = base_env.velocity.copy()
+
+        # Spacing errors
+        for i in range(base_env.N):
+
+            preceding_position = (
+                base_env.leader_position
+                if i == 0
+                else positions[i - 1]
+            )
+
+            spacing = (
+                preceding_position - positions[i] - 4.5
+            )
+
+            desired_spacing = (
+                5.0 + 1.5 * velocities[i]
+            )
+
+            spacing_errors.append(
+                spacing - desired_spacing
+            )
+
+        # Acceleration and energy proxy
+        if previous_velocity is not None:
+
+            acceleration = (
+                velocities - previous_velocity
+            ) / DT
+
+            acceleration_values.extend(
+                acceleration.tolist()
+            )
+
+            energy_values.append(
+                np.mean(
+                    np.abs(acceleration * velocities)
+                )
+            )
+
+        previous_velocity = velocities.copy()
+
+        leader_history.append(
+            base_env.leader_velocity
+        )
+
+        follower_history.append(
+            velocities.copy()
+        )
+
+        total_reward += float(reward)
+
+        previous_action = action.copy()
+        state = next_state
+
+        steps += 1
+
+        if steps >= MAX_STEPS:
+            break
+
+    # ------------------------------------------------------
+    # Calculate disturbance gain
+    # ------------------------------------------------------
+
+    leader_history = np.asarray(leader_history)
+    follower_history = np.asarray(follower_history)
+
+    leader_rms = np.sqrt(
+        np.mean(
+            (leader_history - leader_history.mean()) ** 2
+        )
+    )
+
+    gains = []
+
+    for i in range(base_env.N):
+
+        follower_rms = np.sqrt(
+            np.mean(
+                (
+                    follower_history[:, i]
+                    - follower_history[:, i].mean()
+                ) ** 2
+            )
+        )
+
+        gains.append(
+            follower_rms / max(leader_rms, 1e-6)
+        )
+
+    return {
+        "Traffic_Task": task_name,
+        "Episode": episode_number,
+        "Steps": steps,
+        "Total_Reward": total_reward,
+        "Spacing_MAE": float(
+            np.mean(np.abs(spacing_errors))
+        ),
+        "Acceleration_Variance": float(
+            np.var(acceleration_values)
+        ),
+        "Energy_Proxy": float(
+            np.mean(energy_values)
+        ),
+        "Disturbance_Gain": float(
+            np.max(gains)
+        ),
+        "Actual_Delay_s": (
+            evaluation_env.delay_steps * DT
+        )
+    }
+
+# ----------------------------------------------------------
+# 5. RUN GENERALISATION EXPERIMENT
+# ----------------------------------------------------------
+
+original_intention_data = np.asarray(
+    base_env.intention_data
+).copy()
+
+generalisation_results = []
+
+try:
+
+    for task_index, (task_name, task_data) in enumerate(
+        task_distributions.items()
+    ):
+
+        print(f"\nEvaluating: {task_name}")
+
+        for episode in range(N_EPISODES):
+
+            result = run_generalisation_episode(
+                task_name,
+                task_data,
+                26000 + task_index * 100 + episode
+            )
+
+            generalisation_results.append(result)
+
+            print(
+                f"Episode {episode + 1}/{N_EPISODES} | "
+                f"Spacing MAE: {result['Spacing_MAE']:.4f} | "
+                f"Reward: {result['Total_Reward']:.2f}"
+            )
+
+finally:
+
+    # Restore original intention dataset
+    base_env.intention_data = (
+        original_intention_data.copy()
+    )
+
+# ----------------------------------------------------------
+# 6. CREATE RESULTS TABLE
+# ----------------------------------------------------------
+
+generalisation_df = pd.DataFrame(
+    generalisation_results
+)
+
+metric_columns = [
+    "Spacing_MAE",
+    "Acceleration_Variance",
+    "Energy_Proxy",
+    "Disturbance_Gain",
+    "Total_Reward"
+]
+
+generalisation_summary = (
+    generalisation_df
+    .groupby("Traffic_Task")[metric_columns]
+    .agg(["mean", "std"])
+)
+
+print("\nGENERALISATION RESULTS")
+display(generalisation_df.round(5))
+
+print("\nGENERALISATION SUMMARY")
+display(generalisation_summary.round(5))
+
+# ----------------------------------------------------------
+# 7. PERFORMANCE DEGRADATION
+# ----------------------------------------------------------
+
+reference_error = generalisation_df.loc[
+    generalisation_df["Traffic_Task"] == "Reference_Mixed",
+    "Spacing_MAE"
+].mean()
+
+degradation_records = []
+
+for task_name, group in generalisation_df.groupby(
+    "Traffic_Task"
+):
+
+    mean_error = group["Spacing_MAE"].mean()
+
+    degradation = (
+        (mean_error - reference_error)
+        / max(reference_error, 1e-8)
+    ) * 100
+
+    degradation_records.append({
+        "Traffic_Task": task_name,
+        "Spacing_MAE": mean_error,
+        "Degradation_Percent": degradation
+    })
+
+generalisation_degradation = pd.DataFrame(
+    degradation_records
+)
+
+print("\nGENERALISATION DEGRADATION")
+display(generalisation_degradation.round(5))
+
+# ----------------------------------------------------------
+# 8. PUBLICATION FIGURES
+# ----------------------------------------------------------
+
+fig, axes = plt.subplots(
+    2, 2, figsize=(13, 9)
+)
+
+plot_metrics = [
+    ("Spacing_MAE", "Spacing MAE"),
+    ("Acceleration_Variance", "Acceleration Variance"),
+    ("Energy_Proxy", "Energy Proxy"),
+    ("Disturbance_Gain", "Disturbance Gain")
+]
+
+for ax, (metric, title) in zip(
+    axes.flat, plot_metrics
+):
+
+    grouped = generalisation_df.groupby(
+        "Traffic_Task"
+    )[metric]
+
+    means = grouped.mean()
+    stds = grouped.std().fillna(0)
+
+    ax.bar(
+        means.index,
+        means.values,
+        yerr=stds.values,
+        capsize=4
+    )
+
+    ax.set_title(title)
+    ax.set_ylabel(metric)
+    ax.tick_params(axis="x", rotation=30)
+    ax.grid(axis="y", alpha=0.3)
+
+plt.suptitle(
+    "CI-Meta-RL Generalisation Across HMM Behavioural Distributions"
+)
+
+plt.tight_layout()
+
+plt.savefig(
+    os.path.join(
+        OUTPUT_DIR,
+        "Generalisation_Analysis.png"
+    ),
+    dpi=600,
+    bbox_inches="tight"
+)
+
+plt.savefig(
+    os.path.join(
+        OUTPUT_DIR,
+        "Generalisation_Analysis.pdf"
+    ),
+    bbox_inches="tight"
+)
+
+plt.show()
+plt.close()
+
+# ----------------------------------------------------------
+# 9. SAVE ALL RESULTS
+# ----------------------------------------------------------
+
+generalisation_df.to_csv(
+    os.path.join(
+        OUTPUT_DIR,
+        "Generalisation_Episode_Results.csv"
+    ),
+    index=False
+)
+
+generalisation_summary.to_csv(
+    os.path.join(
+        OUTPUT_DIR,
+        "Generalisation_Summary.csv"
+    )
+)
+
+generalisation_degradation.to_csv(
+    os.path.join(
+        OUTPUT_DIR,
+        "Generalisation_Degradation.csv"
+    ),
+    index=False
+)
+
+print("\n" + "=" * 65)
+print("GENERALISATION EXPERIMENT COMPLETED")
+print("=" * 65)
+
+print("Traffic tasks:", len(task_distributions))
+print("Episodes per task:", N_EPISODES)
+print("Total episodes:", len(generalisation_df))
+print("Delay:", TEST_DELAY, "seconds")
+print("Results directory:", OUTPUT_DIR)

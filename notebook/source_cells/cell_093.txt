@@ -1,0 +1,375 @@
+
+# ==========================================================
+# STEP 2M.3: HMM INTENTION RECOGNITION EVALUATION
+# ==========================================================
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import os
+
+from sklearn.metrics import (
+    accuracy_score,
+    precision_recall_fscore_support,
+    classification_report,
+    confusion_matrix,
+    ConfusionMatrixDisplay
+)
+
+from scipy.optimize import linear_sum_assignment
+
+OUTPUT_DIR = "CI_Meta_RL_Intention_Evaluation"
+os.makedirs(OUTPUT_DIR, exist_ok=True)
+
+print("=" * 65)
+print("HUMAN-DRIVING INTENTION RECOGNITION EVALUATION")
+print("=" * 65)
+
+# ----------------------------------------------------------
+# 1. VERIFY REQUIRED COMPONENTS
+# ----------------------------------------------------------
+
+required = ["features_df", "hmm_model", "scaler"]
+
+for name in required:
+    if name not in globals():
+        raise NameError(f"Missing required variable: {name}")
+
+HMM_FEATURES = [
+    "velocity_mps",
+    "spacing_m",
+    "relative_velocity_mps",
+    "acceleration_mps2",
+    "braking_intensity",
+    "acceleration_variation",
+    "jerk_magnitude"
+]
+
+missing = [
+    col for col in HMM_FEATURES
+    if col not in features_df.columns
+]
+
+if missing:
+    raise ValueError(f"Missing HMM features: {missing}")
+
+# ----------------------------------------------------------
+# 2. IDENTIFY POSSIBLE INDEPENDENT REFERENCE LABELS
+# ----------------------------------------------------------
+
+candidate_labels = [
+    "true_intention",
+    "intention_label",
+    "driving_intention",
+    "behaviour_label",
+    "behavior_label",
+    "driving_style",
+    "driver_type",
+    "ground_truth",
+    "intention_class"
+]
+
+available_labels = [
+    col for col in candidate_labels
+    if col in features_df.columns
+]
+
+print("\nAVAILABLE REFERENCE LABEL COLUMNS:")
+print(available_labels if available_labels else "None found")
+
+# ----------------------------------------------------------
+# 3. PREPARE VALID HMM OBSERVATIONS
+# ----------------------------------------------------------
+
+valid_data = (
+    features_df[HMM_FEATURES]
+    .replace([np.inf, -np.inf], np.nan)
+)
+
+valid_mask = valid_data.notna().all(axis=1)
+
+X = valid_data.loc[valid_mask].to_numpy()
+
+X_scaled = scaler.transform(X)
+
+# HMM posterior and predicted states
+posterior = hmm_model.predict_proba(X_scaled)
+
+predicted_states = np.argmax(
+    posterior, axis=1
+)
+
+print("\nHMM OBSERVATION SUMMARY")
+print("Valid observations:", len(X))
+print("Hidden states:", hmm_model.n_components)
+
+# ----------------------------------------------------------
+# 4. STATE DISTRIBUTION
+# ----------------------------------------------------------
+
+state_counts = pd.Series(
+    predicted_states
+).value_counts().sort_index()
+
+state_distribution = pd.DataFrame({
+    "HMM_State": [
+        f"State {i+1}" for i in state_counts.index
+    ],
+    "Observation_Count": state_counts.values,
+    "Percentage": (
+        state_counts.values / len(predicted_states) * 100
+    )
+})
+
+print("\nHMM STATE DISTRIBUTION")
+display(state_distribution.round(3))
+
+# ----------------------------------------------------------
+# 5. POSTERIOR CONFIDENCE AND UNCERTAINTY
+# ----------------------------------------------------------
+
+posterior_entropy = -np.sum(
+    posterior * np.log(posterior + 1e-12),
+    axis=1
+)
+
+posterior_confidence = np.max(
+    posterior, axis=1
+)
+
+print("\nHMM INFERENCE QUALITY")
+print(
+    "Mean posterior confidence:",
+    round(float(np.mean(posterior_confidence)), 4)
+)
+
+print(
+    "Mean posterior entropy:",
+    round(float(np.mean(posterior_entropy)), 4)
+)
+
+# ----------------------------------------------------------
+# 6. CLASSIFICATION METRICS
+# ----------------------------------------------------------
+
+if not available_labels:
+
+    print("\n" + "=" * 65)
+    print("INDEPENDENT GROUND-TRUTH LABELS NOT AVAILABLE")
+    print("=" * 65)
+
+    print(
+        "Accuracy, precision, recall and F1-score "
+        "cannot be validly calculated."
+    )
+
+    print(
+        "The HMM state distribution and posterior "
+        "uncertainty have been evaluated instead."
+    )
+
+    print(
+        "\nDo not report the HMM state assignments "
+        "as verified aggressive, normal or cautious labels."
+    )
+
+    print(
+        "\nNext requirement: obtain independently annotated "
+        "driving-intention labels or validate a documented "
+        "behavioural labelling protocol."
+    )
+
+else:
+
+    LABEL_COLUMN = available_labels[0]
+
+    print("\nReference label column:", LABEL_COLUMN)
+
+    # Align labels with valid observations
+    y_true_raw = (
+        features_df.loc[valid_mask, LABEL_COLUMN]
+        .reset_index(drop=True)
+    )
+
+    valid_labels = y_true_raw.notna()
+
+    y_true_raw = y_true_raw[valid_labels].astype(str)
+
+    y_pred = predicted_states[valid_labels.to_numpy()]
+
+    # Convert reference labels to integer categories
+    label_categories = sorted(y_true_raw.unique())
+
+    if len(label_categories) != 3:
+        raise ValueError(
+            "Expected exactly three reference categories. "
+            f"Found: {label_categories}"
+        )
+
+    label_mapping = {
+        label: index
+        for index, label in enumerate(label_categories)
+    }
+
+    y_true = y_true_raw.map(
+        label_mapping
+    ).to_numpy()
+
+    # ------------------------------------------------------
+    # 7. ALIGN HMM STATES USING A CALIBRATION SUBSET
+    # ------------------------------------------------------
+
+    rng = np.random.default_rng(42)
+
+    indices = rng.permutation(len(y_true))
+
+    split = int(0.7 * len(indices))
+
+    calibration_idx = indices[:split]
+    test_idx = indices[split:]
+
+    calibration_matrix = confusion_matrix(
+        y_true[calibration_idx],
+        y_pred[calibration_idx],
+        labels=[0, 1, 2]
+    )
+
+    row_ind, col_ind = linear_sum_assignment(
+        -calibration_matrix
+    )
+
+    state_to_label = {
+        int(col): int(row)
+        for row, col in zip(row_ind, col_ind)
+    }
+
+    y_pred_aligned = np.array([
+        state_to_label.get(int(state), -1)
+        for state in y_pred[test_idx]
+    ])
+
+    # ------------------------------------------------------
+    # 8. TEST-SET METRICS
+    # ------------------------------------------------------
+
+    accuracy = accuracy_score(
+        y_true[test_idx],
+        y_pred_aligned
+    )
+
+    precision, recall, f1, support = (
+        precision_recall_fscore_support(
+            y_true[test_idx],
+            y_pred_aligned,
+            labels=[0, 1, 2],
+            zero_division=0
+        )
+    )
+
+    metrics_df = pd.DataFrame({
+        "Intention": label_categories,
+        "Precision": precision,
+        "Recall": recall,
+        "F1_Score": f1,
+        "Support": support
+    })
+
+    print("\nHELD-OUT TEST PERFORMANCE")
+    print("Accuracy:", round(accuracy, 4))
+    display(metrics_df.round(4))
+
+    print("\nCLASSIFICATION REPORT")
+    print(
+        classification_report(
+            y_true[test_idx],
+            y_pred_aligned,
+            labels=[0, 1, 2],
+            target_names=label_categories,
+            zero_division=0
+        )
+    )
+
+    # Confusion matrix
+    cm = confusion_matrix(
+        y_true[test_idx],
+        y_pred_aligned,
+        labels=[0, 1, 2]
+    )
+
+    fig, ax = plt.subplots(figsize=(7, 6))
+
+    display_cm = ConfusionMatrixDisplay(
+        confusion_matrix=cm,
+        display_labels=label_categories
+    )
+
+    display_cm.plot(
+        ax=ax,
+        cmap="Blues",
+        values_format="d"
+    )
+
+    ax.set_title(
+        "HMM Driving Intention Recognition"
+    )
+
+    plt.tight_layout()
+
+    plt.savefig(
+        os.path.join(
+            OUTPUT_DIR,
+            "HMM_Confusion_Matrix.png"
+        ),
+        dpi=600,
+        bbox_inches="tight"
+    )
+
+    plt.savefig(
+        os.path.join(
+            OUTPUT_DIR,
+            "HMM_Confusion_Matrix.pdf"
+        ),
+        bbox_inches="tight"
+    )
+
+    plt.show()
+    plt.close()
+
+    metrics_df.to_csv(
+        os.path.join(
+            OUTPUT_DIR,
+            "HMM_Classification_Metrics.csv"
+        ),
+        index=False
+    )
+
+    pd.DataFrame({
+        "Reference": y_true[test_idx],
+        "Predicted": y_pred_aligned
+    }).to_csv(
+        os.path.join(
+            OUTPUT_DIR,
+            "HMM_Test_Predictions.csv"
+        ),
+        index=False
+    )
+
+    print("Classification metrics saved.")
+
+# ----------------------------------------------------------
+# 9. SAVE HMM DIAGNOSTICS
+# ----------------------------------------------------------
+
+state_distribution.to_csv(
+    os.path.join(
+        OUTPUT_DIR,
+        "HMM_State_Distribution.csv"
+    ),
+    index=False
+)
+
+print("\n" + "=" * 65)
+print("HMM EVALUATION COMPLETED")
+print("=" * 65)
+
+print("Output directory:", OUTPUT_DIR)

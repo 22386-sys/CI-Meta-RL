@@ -1,0 +1,31 @@
+
+# ==========================================
+# META-LEARNING DATASET GENERATION
+# ==========================================
+
+if "sac_agent" not in globals():
+    raise NameError("Complete Step 2B first.")
+
+meta_dataset = {}
+
+for index, task in enumerate(traffic_tasks):
+
+    print("\nProcessing:", task["name"])
+
+    support, query = collect_task_experiences(
+        env=env,
+        agent=sac_agent,
+        task=task,
+        episodes=2,
+        seed=1000 + index * 100
+    )
+
+    meta_dataset[task["name"]] = {
+        "support": support,
+        "query": query
+    }
+
+    print("Support transitions:", len(support))
+    print("Query transitions:", len(query))
+
+print("\nMETA-LEARNING DATASET GENERATED")

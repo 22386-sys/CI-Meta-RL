@@ -1,0 +1,39 @@
+
+# ==========================================
+# STEP 2C: META-LEARNING TASK GENERATION
+# ==========================================
+
+import numpy as np
+
+traffic_tasks = [
+    {
+        "name": "Low-density traffic",
+        "initial_speed": 15.0,
+        "leader_speed": 16.0,
+        "spacing": 30.0
+    },
+    {
+        "name": "Moderate-density traffic",
+        "initial_speed": 20.0,
+        "leader_speed": 21.0,
+        "spacing": 20.0
+    },
+    {
+        "name": "High-density traffic",
+        "initial_speed": 24.0,
+        "leader_speed": 25.0,
+        "spacing": 12.0
+    },
+    {
+        "name": "Variable-speed traffic",
+        "initial_speed": 18.0,
+        "leader_speed": 25.0,
+        "spacing": 18.0
+    }
+]
+
+print("META-LEARNING TASKS CREATED")
+print("--------------------------------")
+
+for task in traffic_tasks:
+    print(task["name"], task)

@@ -1,0 +1,49 @@
+
+# ==========================================
+# STEP 1G: HMM FEATURE PREPARATION
+# ==========================================
+
+import numpy as np
+import pandas as pd
+from sklearn.preprocessing import StandardScaler
+
+if "features_df" not in globals():
+    raise NameError("Run Step 1F before proceeding.")
+
+hmm_features = [
+    "velocity_mps",
+    "spacing_m",
+    "relative_velocity_mps",
+    "acceleration_mps2",
+    "braking_intensity",
+    "acceleration_variation",
+    "jerk_magnitude"
+]
+
+# Select available features
+hmm_data = features_df[
+    ["vehicle_id", "global_time"] + hmm_features
+].copy()
+
+# Remove invalid observations
+hmm_data = hmm_data.replace(
+    [np.inf, -np.inf], np.nan
+)
+
+hmm_data = hmm_data.dropna(
+    subset=hmm_features
+).reset_index(drop=True)
+
+# Standardise numerical features
+scaler = StandardScaler()
+
+hmm_data[hmm_features] = scaler.fit_transform(
+    hmm_data[hmm_features]
+)
+
+print("HMM FEATURE PREPARATION COMPLETED")
+print("Valid observations:", len(hmm_data))
+print("Vehicles:", hmm_data["vehicle_id"].nunique())
+
+display(hmm_data.head())
+display(hmm_data[hmm_features].describe().T)

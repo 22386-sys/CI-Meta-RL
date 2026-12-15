@@ -1,0 +1,106 @@
+
+# ==========================================================
+# STEP 2K.1: BASELINE MODEL INVENTORY
+# ==========================================================
+
+import numpy as np
+import pandas as pd
+import torch
+
+print("=" * 65)
+print("BASELINE CONTROLLER INVENTORY")
+print("=" * 65)
+
+# 1. Expected baseline names
+baseline_names = [
+    "acc_agent",
+    "cacc_agent",
+    "idm_agent",
+    "mpc_agent",
+    "ddpg_agent",
+    "td3_agent",
+    "ppo_agent",
+    "sac_agent",
+    "drl_cacc_agent",
+    "delay_sac_agent"
+]
+
+inventory = []
+
+for name in baseline_names:
+
+    available = name in globals()
+
+    model = globals().get(name, None)
+
+    if available:
+
+        if hasattr(model, "select_action"):
+            model_type = "Trained policy agent"
+        elif callable(model):
+            model_type = "Callable controller"
+        else:
+            model_type = type(model).__name__
+
+        inventory.append({
+            "Controller": name,
+            "Available": "Yes",
+            "Type": model_type
+        })
+
+    else:
+
+        inventory.append({
+            "Controller": name,
+            "Available": "No",
+            "Type": "Not found"
+        })
+
+# 2. Display inventory
+inventory_df = pd.DataFrame(inventory)
+
+display(inventory_df)
+
+# 3. Identify existing environment
+assert "delay_env" in globals()
+
+print("\nENVIRONMENT INFORMATION")
+print("-" * 45)
+
+print(
+    "Environment:",
+    type(delay_env).__name__
+)
+
+print(
+    "Observation dimensions:",
+    delay_env.observation_space.shape
+)
+
+print(
+    "Action dimensions:",
+    delay_env.action_space.shape
+)
+
+# 4. Check proposed controller
+assert "delay_sac_agent" in globals()
+
+print("\nPROPOSED CONTROLLER")
+print("-" * 45)
+
+print("Delay-aware SAC: Available")
+
+if "maml_history" in globals():
+    print(
+        "MAML training iterations:",
+        len(maml_history)
+    )
+
+# 5. Save inventory
+inventory_df.to_csv(
+    "CI_Meta_RL_Baseline_Inventory.csv",
+    index=False
+)
+
+print("\nInventory saved successfully.")
+print("BASELINE INVENTORY COMPLETED.")

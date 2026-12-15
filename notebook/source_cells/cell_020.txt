@@ -1,0 +1,26 @@
+
+# ==========================================
+# STEP 2A: ENVIRONMENT TEST
+# ==========================================
+
+env = MixedPlatoonEnv(intention_data)
+
+observation, info = env.reset(seed=42)
+
+print("Environment initialised successfully")
+print("Observation shape:", observation.shape)
+print("Action shape:", env.action_space.shape)
+
+# Test one random control action
+action = env.action_space.sample()
+
+next_observation, reward, terminated, truncated, info = (
+    env.step(action)
+)
+
+print("\nEnvironment test results")
+print("Action:", action)
+print("Reward:", reward)
+print("Next observation shape:", next_observation.shape)
+print("Terminated:", terminated)
+print("Truncated:", truncated)

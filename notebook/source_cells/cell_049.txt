@@ -1,0 +1,30 @@
+
+# ==========================================
+# MAML META-TRAINING
+# ==========================================
+
+MAML_EPOCHS = 20
+
+maml_history = []
+
+print("STARTING MAML META-TRAINING")
+print("--------------------------------")
+
+for epoch in range(MAML_EPOCHS):
+
+    results = maml_meta_update(
+        agent=sac_agent,
+        meta_dataset=meta_dataset,
+        meta_optimizer=meta_optimizer
+    )
+
+    maml_history.append(results)
+
+    print(
+        f"Epoch {epoch + 1:02d}/{MAML_EPOCHS} | "
+        f"Meta Loss: {results['meta_loss']:.6f} | "
+        f"Support Loss: {results['mean_support_loss']:.6f} | "
+        f"Tasks: {results['number_of_tasks']}"
+    )
+
+print("\nMAML META-TRAINING COMPLETED")

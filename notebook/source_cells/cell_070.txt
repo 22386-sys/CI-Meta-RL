@@ -1,0 +1,39 @@
+
+# ==========================================
+# INITIALISE DELAY-AWARE SAC AGENT
+# ==========================================
+
+delay_state_dim = (
+    delay_env.observation_space.shape[0]
+)
+
+delay_action_dim = (
+    delay_env.action_space.shape[0]
+)
+
+delay_sac_agent = SACAgent(
+    state_dim=delay_state_dim,
+    action_dim=delay_action_dim
+)
+
+delay_replay_buffer = ReplayBuffer(
+    capacity=200000
+)
+
+print("DELAY-AWARE SAC AGENT INITIALISED")
+print("---------------------------------")
+
+print("State dimensions:", delay_state_dim)
+print("Action dimensions:", delay_action_dim)
+
+# Test action generation
+test_state, _ = delay_env.reset(seed=42)
+
+test_action = delay_sac_agent.select_action(
+    test_state
+)
+
+print("\nGenerated acceleration commands:")
+print(test_action)
+
+print("Action shape:", test_action.shape)

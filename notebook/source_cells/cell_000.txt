@@ -1,0 +1,36 @@
+
+# ==========================================
+# CI-Meta-RL Research
+# Step 1B: Remote NGSIM Dataset Connection
+# ==========================================
+
+import requests
+import pandas as pd
+import json
+
+# Official US Department of Transportation endpoint
+URL = "https://data.transportation.gov/resource/8ect-6jqj.json"
+
+# Request a small sample to test connectivity
+params = {
+    "$limit": 10
+}
+
+print("Connecting to NGSIM dataset...")
+
+response = requests.get(URL, params=params, timeout=60)
+
+# Check connection
+response.raise_for_status()
+
+# Convert JSON response into a DataFrame
+data = response.json()
+ngsim_sample = pd.DataFrame(data)
+
+print("\nConnection successful!")
+print("Sample records:", len(ngsim_sample))
+print("\nAvailable columns:")
+print(ngsim_sample.columns.tolist())
+
+print("\nFirst 10 records:")
+display(ngsim_sample.head(10))

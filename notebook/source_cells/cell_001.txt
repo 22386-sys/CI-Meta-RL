@@ -1,0 +1,41 @@
+
+# ==========================================
+# STEP 1C: NGSIM DATA RETRIEVAL AND INSPECTION
+# ==========================================
+
+import requests
+import pandas as pd
+import numpy as np
+
+URL = "https://data.transportation.gov/resource/8ect-6jqj.json"
+
+params = {
+    "$limit": 1000,
+    "$order": "global_time",
+}
+
+print("Retrieving NGSIM trajectory records...")
+
+response = requests.get(URL, params=params, timeout=120)
+response.raise_for_status()
+
+records = response.json()
+
+# Create a DataFrame in Colab memory
+ngsim_df = pd.DataFrame(records)
+
+print("\nSUCCESS: NGSIM records retrieved")
+print("Number of records:", len(ngsim_df))
+print("Number of columns:", len(ngsim_df.columns))
+
+print("\nDataset columns:")
+print(ngsim_df.columns.tolist())
+
+print("\nData types:")
+print(ngsim_df.dtypes)
+
+print("\nFirst five records:")
+display(ngsim_df.head())
+
+print("\nMissing values:")
+display(ngsim_df.isnull().sum())

@@ -1,0 +1,22 @@
+
+# ==========================================
+# COLLECT UNSEEN-TASK SUPPORT EXPERIENCES
+# ==========================================
+
+support_unseen, query_unseen = collect_task_experiences(
+    env=env,
+    agent=sac_agent,
+    task=unseen_task,
+    episodes=2,
+    seed=5000
+)
+
+print("UNSEEN TASK DATA COLLECTION")
+print("---------------------------")
+print("Support transitions:", len(support_unseen))
+print("Query transitions:", len(query_unseen))
+
+assert len(support_unseen) > 0
+assert len(query_unseen) > 0
+
+print("\nSupport and query data collected.")

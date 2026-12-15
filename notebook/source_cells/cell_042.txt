@@ -1,0 +1,23 @@
+
+# ==========================================
+# META-DATASET VALIDATION
+# ==========================================
+
+print("META-LEARNING DATASET SUMMARY")
+print("--------------------------------")
+
+for task_name, data in meta_dataset.items():
+
+    support = data["support"]
+    query = data["query"]
+
+    print("\nTask:", task_name)
+    print("Support samples:", len(support))
+    print("Query samples:", len(query))
+
+    assert len(support) > 0
+    assert len(query) > 0
+
+    assert support is not query
+
+print("\nAll task datasets passed basic validation.")

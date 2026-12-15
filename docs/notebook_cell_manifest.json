@@ -1,0 +1,386 @@
+[
+  {
+    "cell_index": 0,
+    "file": "notebook/source_cells/cell_000.txt",
+    "execution_count": 1,
+    "outputs_recorded": 2
+  },
+  {
+    "cell_index": 1,
+    "file": "notebook/source_cells/cell_001.txt",
+    "execution_count": 2,
+    "outputs_recorded": 4
+  },
+  {
+    "cell_index": 2,
+    "file": "notebook/source_cells/cell_002.txt",
+    "execution_count": 3,
+    "outputs_recorded": 3
+  },
+  {
+    "cell_index": 3,
+    "file": "notebook/source_cells/cell_003.txt",
+    "execution_count": 4,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 4,
+    "file": "notebook/source_cells/cell_004.txt",
+    "execution_count": 5,
+    "outputs_recorded": 2
+  },
+  {
+    "cell_index": 5,
+    "file": "notebook/source_cells/cell_005.txt",
+    "execution_count": 6,
+    "outputs_recorded": 2
+  },
+  {
+    "cell_index": 6,
+    "file": "notebook/source_cells/cell_006.txt",
+    "execution_count": 7,
+    "outputs_recorded": 2
+  },
+  {
+    "cell_index": 8,
+    "file": "notebook/source_cells/cell_008.txt",
+    "execution_count": 8,
+    "outputs_recorded": 3
+  },
+  {
+    "cell_index": 10,
+    "file": "notebook/source_cells/cell_010.txt",
+    "execution_count": 9,
+    "outputs_recorded": 0
+  },
+  {
+    "cell_index": 12,
+    "file": "notebook/source_cells/cell_012.txt",
+    "execution_count": 10,
+    "outputs_recorded": 2
+  },
+  {
+    "cell_index": 14,
+    "file": "notebook/source_cells/cell_014.txt",
+    "execution_count": 11,
+    "outputs_recorded": 2
+  },
+  {
+    "cell_index": 16,
+    "file": "notebook/source_cells/cell_016.txt",
+    "execution_count": 12,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 18,
+    "file": "notebook/source_cells/cell_018.txt",
+    "execution_count": 13,
+    "outputs_recorded": 0
+  },
+  {
+    "cell_index": 19,
+    "file": "notebook/source_cells/cell_019.txt",
+    "execution_count": 14,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 20,
+    "file": "notebook/source_cells/cell_020.txt",
+    "execution_count": 15,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 22,
+    "file": "notebook/source_cells/cell_022.txt",
+    "execution_count": 16,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 24,
+    "file": "notebook/source_cells/cell_024.txt",
+    "execution_count": 17,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 26,
+    "file": "notebook/source_cells/cell_026.txt",
+    "execution_count": 18,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 28,
+    "file": "notebook/source_cells/cell_028.txt",
+    "execution_count": 19,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 30,
+    "file": "notebook/source_cells/cell_030.txt",
+    "execution_count": 20,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 32,
+    "file": "notebook/source_cells/cell_032.txt",
+    "execution_count": 21,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 34,
+    "file": "notebook/source_cells/cell_034.txt",
+    "execution_count": 22,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 36,
+    "file": "notebook/source_cells/cell_036.txt",
+    "execution_count": 23,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 38,
+    "file": "notebook/source_cells/cell_038.txt",
+    "execution_count": 24,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 40,
+    "file": "notebook/source_cells/cell_040.txt",
+    "execution_count": 25,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 42,
+    "file": "notebook/source_cells/cell_042.txt",
+    "execution_count": 26,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 43,
+    "file": "notebook/source_cells/cell_043.txt",
+    "execution_count": 27,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 44,
+    "file": "notebook/source_cells/cell_044.txt",
+    "execution_count": 28,
+    "outputs_recorded": 0
+  },
+  {
+    "cell_index": 45,
+    "file": "notebook/source_cells/cell_045.txt",
+    "execution_count": 29,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 47,
+    "file": "notebook/source_cells/cell_047.txt",
+    "execution_count": 30,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 49,
+    "file": "notebook/source_cells/cell_049.txt",
+    "execution_count": 31,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 51,
+    "file": "notebook/source_cells/cell_051.txt",
+    "execution_count": 32,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 53,
+    "file": "notebook/source_cells/cell_053.txt",
+    "execution_count": 33,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 55,
+    "file": "notebook/source_cells/cell_055.txt",
+    "execution_count": 34,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 57,
+    "file": "notebook/source_cells/cell_057.txt",
+    "execution_count": 35,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 59,
+    "file": "notebook/source_cells/cell_059.txt",
+    "execution_count": 36,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 61,
+    "file": "notebook/source_cells/cell_061.txt",
+    "execution_count": 37,
+    "outputs_recorded": 2
+  },
+  {
+    "cell_index": 63,
+    "file": "notebook/source_cells/cell_063.txt",
+    "execution_count": 38,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 65,
+    "file": "notebook/source_cells/cell_065.txt",
+    "execution_count": 39,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 67,
+    "file": "notebook/source_cells/cell_067.txt",
+    "execution_count": 40,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 68,
+    "file": "notebook/source_cells/cell_068.txt",
+    "execution_count": 41,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 69,
+    "file": "notebook/source_cells/cell_069.txt",
+    "execution_count": 42,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 70,
+    "file": "notebook/source_cells/cell_070.txt",
+    "execution_count": 43,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 71,
+    "file": "notebook/source_cells/cell_071.txt",
+    "execution_count": 44,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 73,
+    "file": "notebook/source_cells/cell_073.txt",
+    "execution_count": 45,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 75,
+    "file": "notebook/source_cells/cell_075.txt",
+    "execution_count": 46,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 77,
+    "file": "notebook/source_cells/cell_077.txt",
+    "execution_count": 47,
+    "outputs_recorded": 3
+  },
+  {
+    "cell_index": 79,
+    "file": "notebook/source_cells/cell_079.txt",
+    "execution_count": 48,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 81,
+    "file": "notebook/source_cells/cell_081.txt",
+    "execution_count": 49,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 83,
+    "file": "notebook/source_cells/cell_083.txt",
+    "execution_count": 50,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 84,
+    "file": "notebook/source_cells/cell_084.txt",
+    "execution_count": 51,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 85,
+    "file": "notebook/source_cells/cell_085.txt",
+    "execution_count": 52,
+    "outputs_recorded": 3
+  },
+  {
+    "cell_index": 86,
+    "file": "notebook/source_cells/cell_086.txt",
+    "execution_count": 53,
+    "outputs_recorded": 8
+  },
+  {
+    "cell_index": 87,
+    "file": "notebook/source_cells/cell_087.txt",
+    "execution_count": 54,
+    "outputs_recorded": 3
+  },
+  {
+    "cell_index": 88,
+    "file": "notebook/source_cells/cell_088.txt",
+    "execution_count": 55,
+    "outputs_recorded": 3
+  },
+  {
+    "cell_index": 89,
+    "file": "notebook/source_cells/cell_089.txt",
+    "execution_count": 56,
+    "outputs_recorded": 10
+  },
+  {
+    "cell_index": 90,
+    "file": "notebook/source_cells/cell_090.txt",
+    "execution_count": 57,
+    "outputs_recorded": 8
+  },
+  {
+    "cell_index": 92,
+    "file": "notebook/source_cells/cell_092.txt",
+    "execution_count": 58,
+    "outputs_recorded": 8
+  },
+  {
+    "cell_index": 93,
+    "file": "notebook/source_cells/cell_093.txt",
+    "execution_count": 59,
+    "outputs_recorded": 4
+  },
+  {
+    "cell_index": 94,
+    "file": "notebook/source_cells/cell_094.txt",
+    "execution_count": 60,
+    "outputs_recorded": 5
+  },
+  {
+    "cell_index": 95,
+    "file": "notebook/source_cells/cell_095.txt",
+    "execution_count": 61,
+    "outputs_recorded": 5
+  },
+  {
+    "cell_index": 96,
+    "file": "notebook/source_cells/cell_096.txt",
+    "execution_count": 62,
+    "outputs_recorded": 1
+  },
+  {
+    "cell_index": 97,
+    "file": "notebook/source_cells/cell_097.txt",
+    "execution_count": 63,
+    "outputs_recorded": 15
+  },
+  {
+    "cell_index": 98,
+    "file": "notebook/source_cells/cell_098.txt",
+    "execution_count": 64,
+    "outputs_recorded": 1
+  }
+]

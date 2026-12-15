@@ -1,0 +1,14 @@
+
+# Check available research datasets
+
+print("Checking available variables...\n")
+
+for name in [
+    "ngsim_df",
+    "ngsim_clean",
+    "trajectory_df"
+]:
+    if name in globals():
+        print(f"SUCCESS: {name} exists")
+    else:
+        print(f"MISSING: {name}")

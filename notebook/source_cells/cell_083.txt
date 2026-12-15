@@ -1,0 +1,14 @@
+
+# ==========================================================
+# STEP 2I.3: HMM INFERENCE VALIDATION
+# ==========================================================
+
+assert intention_probabilities.shape == (3,)
+assert np.all(np.isfinite(intention_probabilities))
+assert np.all(intention_probabilities >= 0)
+assert np.isclose(intention_probabilities.sum(), 1.0)
+
+print("HMM VALIDATION PASSED")
+print("Posterior dimensions:", intention_probabilities.shape)
+print("Posterior probabilities:", intention_probabilities)
+print("Sum:", intention_probabilities.sum())

@@ -1,0 +1,17 @@
+
+# ==========================================
+# HMM STATE INTERPRETATION
+# ==========================================
+
+state_summary = (
+    hmm_data.groupby("hidden_state")[hmm_features]
+    .mean()
+)
+
+state_summary["observation_count"] = (
+    hmm_data["hidden_state"].value_counts()
+)
+
+print("INFERRED HIDDEN-STATE CHARACTERISTICS")
+
+display(state_summary)

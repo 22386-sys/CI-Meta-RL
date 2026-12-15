@@ -1,0 +1,23 @@
+
+# ==========================================
+# TASK-SPECIFIC ENVIRONMENT CONFIGURATION
+# ==========================================
+
+def configure_traffic_task(env, task, seed=None):
+
+    observation, info = env.reset(seed=seed)
+
+    env.velocity[:] = task["initial_speed"]
+
+    env.leader_velocity = task["leader_speed"]
+
+    # Maintain the selected initial spacing
+    env.position = np.array([
+        -task["spacing"] * (i + 1)
+        for i in range(env.N)
+    ], dtype=float)
+
+    return env._get_observation()
+
+
+print("Task configuration function created.")

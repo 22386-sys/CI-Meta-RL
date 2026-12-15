@@ -1,0 +1,430 @@
+
+# ==========================================================
+# STEP 2M.1: COMMUNICATION DELAY ROBUSTNESS EXPERIMENT
+# ==========================================================
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import os
+import torch
+
+# ----------------------------------------------------------
+# 1. CONFIGURATION
+# ----------------------------------------------------------
+
+N_EPISODES = 5
+MAX_STEPS = 500
+
+DELAY_LEVELS = [
+    0.0, 0.1, 0.2, 0.3, 0.4, 0.5
+]
+
+agent = delay_sac_agent
+evaluation_env = delay_env
+base_env = evaluation_env.base_env
+
+DT = float(base_env.dt)
+
+OUTPUT_DIR = "CI_Meta_RL_Delay_Validation"
+os.makedirs(OUTPUT_DIR, exist_ok=True)
+
+print("=" * 65)
+print("COMMUNICATION DELAY ROBUSTNESS EXPERIMENT")
+print("=" * 65)
+
+# ----------------------------------------------------------
+# 2. VALIDATE ENVIRONMENT
+# ----------------------------------------------------------
+
+assert hasattr(evaluation_env, "delay_steps")
+assert hasattr(evaluation_env, "max_delay_steps")
+assert hasattr(evaluation_env, "_get_delayed_observation")
+
+max_supported_delay = (
+    evaluation_env.max_delay_steps * DT
+)
+
+print("Simulation time step:", DT)
+print("Maximum supported delay:", max_supported_delay)
+
+if 0.5 > max_supported_delay + 1e-8:
+    raise ValueError(
+        "Environment does not support a 0.5-second delay."
+    )
+
+# ----------------------------------------------------------
+# 3. PREPARE HMM INTENTION DATA
+# ----------------------------------------------------------
+
+if "hmm_posteriors" in globals():
+
+    base_env.intention_data = np.asarray(
+        hmm_posteriors,
+        dtype=np.float32
+    )
+
+# ----------------------------------------------------------
+# 4. EVALUATION FUNCTION
+# ----------------------------------------------------------
+
+def evaluate_at_fixed_delay(delay_s, episode, agent):
+
+    requested_steps = int(round(delay_s / DT))
+
+    state, info = evaluation_env.reset(
+        seed=15000 + episode
+    )
+
+    # Fix delay for this complete episode
+    evaluation_env.delay_steps = requested_steps
+
+    # Recalculate initial delayed observation
+    state = evaluation_env._get_delayed_observation()
+
+    total_reward = 0.0
+    spacing_errors = []
+    accelerations = []
+    energy_values = []
+
+    leader_history = []
+    follower_history = []
+
+    previous_action = np.zeros(3, dtype=np.float32)
+    previous_velocity = None
+
+    terminated = False
+    truncated = False
+    steps = 0
+
+    while not (terminated or truncated):
+
+        # Generate action
+        action = agent.select_action(state)
+
+        if isinstance(action, torch.Tensor):
+            action = action.detach().cpu().numpy()
+
+        action = np.asarray(
+            action, dtype=np.float32
+        ).reshape(3)
+
+        # Temporal consistency
+        action = np.clip(
+            action,
+            previous_action - ACTION_DELTA_EVAL,
+            previous_action + ACTION_DELTA_EVAL
+        )
+
+        # Physical action limits
+        action = np.clip(
+            action,
+            evaluation_env.action_space.low,
+            evaluation_env.action_space.high
+        ).astype(np.float32)
+
+        # Environment interaction
+        next_state, reward, terminated, truncated, info = (
+            evaluation_env.step(action)
+        )
+
+        velocities = base_env.velocity.copy()
+
+        # Calculate spacing error
+        for i in range(base_env.N):
+
+            preceding_position = (
+                base_env.leader_position
+                if i == 0
+                else base_env.position[i-1]
+            )
+
+            spacing = (
+                preceding_position
+                - base_env.position[i]
+                - 4.5
+            )
+
+            desired = 5.0 + 1.5 * velocities[i]
+
+            spacing_errors.append(
+                spacing - desired
+            )
+
+        # Calculate acceleration and energy proxy
+        if previous_velocity is not None:
+
+            acceleration = (
+                velocities - previous_velocity
+            ) / DT
+
+            accelerations.extend(
+                acceleration.tolist()
+            )
+
+            energy_values.append(
+                np.mean(
+                    np.abs(acceleration * velocities)
+                )
+            )
+
+        previous_velocity = velocities.copy()
+
+        leader_history.append(
+            base_env.leader_velocity
+        )
+
+        follower_history.append(
+            velocities.copy()
+        )
+
+        total_reward += float(reward)
+
+        previous_action = action.copy()
+        state = next_state
+
+        steps += 1
+
+        if steps >= MAX_STEPS:
+            break
+
+    # ------------------------------------------------------
+    # Calculate metrics
+    # ------------------------------------------------------
+
+    leader_history = np.asarray(leader_history)
+    follower_history = np.asarray(follower_history)
+
+    leader_rms = np.sqrt(
+        np.mean(
+            (leader_history - leader_history.mean())**2
+        )
+    )
+
+    disturbance_gains = []
+
+    for i in range(base_env.N):
+
+        follower_rms = np.sqrt(
+            np.mean(
+                (
+                    follower_history[:, i]
+                    - follower_history[:, i].mean()
+                )**2
+            )
+        )
+
+        disturbance_gains.append(
+            follower_rms / max(leader_rms, 1e-6)
+        )
+
+    return {
+        "Requested_Delay_s": delay_s,
+        "Actual_Delay_s": requested_steps * DT,
+        "Episode": episode + 1,
+        "Steps": steps,
+        "Total_Reward": total_reward,
+        "Spacing_MAE": np.mean(
+            np.abs(spacing_errors)
+        ),
+        "Acceleration_Variance": np.var(accelerations),
+        "Energy_Proxy": np.mean(energy_values),
+        "Disturbance_Gain": np.max(disturbance_gains)
+    }
+
+
+# ----------------------------------------------------------
+# 5. RUN ALL DELAY CONDITIONS
+# ----------------------------------------------------------
+
+delay_results = []
+
+for delay in DELAY_LEVELS:
+
+    print(
+        f"\nTesting communication delay: {delay:.1f} seconds"
+    )
+
+    for episode in range(N_EPISODES):
+
+        result = evaluate_at_fixed_delay(
+            delay,
+            episode,
+            agent
+        )
+
+        delay_results.append(result)
+
+        print(
+            f"Episode {episode+1}/{N_EPISODES} | "
+            f"Spacing MAE: {result['Spacing_MAE']:.4f} | "
+            f"Reward: {result['Total_Reward']:.2f}"
+        )
+
+# ----------------------------------------------------------
+# 6. CREATE EPISODE-LEVEL RESULTS
+# ----------------------------------------------------------
+
+delay_episode_df = pd.DataFrame(delay_results)
+
+print("\nEPISODE-LEVEL RESULTS")
+display(delay_episode_df.round(5))
+
+# ----------------------------------------------------------
+# 7. SUMMARISE BY DELAY
+# ----------------------------------------------------------
+
+metric_columns = [
+    "Spacing_MAE",
+    "Acceleration_Variance",
+    "Energy_Proxy",
+    "Disturbance_Gain",
+    "Total_Reward"
+]
+
+delay_summary = (
+    delay_episode_df
+    .groupby("Actual_Delay_s")[metric_columns]
+    .agg(["mean", "std"])
+)
+
+print("\nDELAY SENSITIVITY SUMMARY")
+display(delay_summary.round(5))
+
+# ----------------------------------------------------------
+# 8. PERFORMANCE DEGRADATION
+# ----------------------------------------------------------
+
+baseline = (
+    delay_episode_df[
+        delay_episode_df["Actual_Delay_s"] == 0
+    ]["Spacing_MAE"].mean()
+)
+
+degradation_records = []
+
+for delay, group in delay_episode_df.groupby(
+    "Actual_Delay_s"
+):
+
+    mean_error = group["Spacing_MAE"].mean()
+
+    degradation = (
+        (mean_error - baseline)
+        / max(baseline, 1e-8)
+    ) * 100
+
+    degradation_records.append({
+        "Delay_s": delay,
+        "Mean_Spacing_MAE": mean_error,
+        "Performance_Degradation_percent": degradation
+    })
+
+degradation_df = pd.DataFrame(
+    degradation_records
+)
+
+print("\nSPACING PERFORMANCE DEGRADATION")
+display(degradation_df.round(5))
+
+# ----------------------------------------------------------
+# 9. GENERATE PUBLICATION FIGURES
+# ----------------------------------------------------------
+
+fig, axes = plt.subplots(
+    2, 2,
+    figsize=(12, 9)
+)
+
+plot_metrics = [
+    ("Spacing_MAE", "Spacing MAE"),
+    ("Acceleration_Variance", "Acceleration Variance"),
+    ("Energy_Proxy", "Energy Proxy"),
+    ("Disturbance_Gain", "Disturbance Gain")
+]
+
+for ax, (metric, title) in zip(
+    axes.flat, plot_metrics
+):
+
+    grouped = delay_episode_df.groupby(
+        "Actual_Delay_s"
+    )[metric]
+
+    means = grouped.mean()
+    stds = grouped.std().fillna(0)
+
+    ax.errorbar(
+        means.index,
+        means.values,
+        yerr=stds.values,
+        marker="o",
+        capsize=4
+    )
+
+    ax.set_title(title)
+    ax.set_xlabel("Communication Delay (s)")
+    ax.set_ylabel(metric)
+    ax.grid(alpha=0.3)
+
+plt.suptitle(
+    "CI-Meta-RL Performance Under Communication Delays"
+)
+
+plt.tight_layout()
+
+fig.savefig(
+    os.path.join(
+        OUTPUT_DIR,
+        "Delay_Robustness_Analysis.png"
+    ),
+    dpi=600,
+    bbox_inches="tight"
+)
+
+fig.savefig(
+    os.path.join(
+        OUTPUT_DIR,
+        "Delay_Robustness_Analysis.pdf"
+    ),
+    bbox_inches="tight"
+)
+
+plt.show()
+plt.close(fig)
+
+# ----------------------------------------------------------
+# 10. SAVE RESULTS
+# ----------------------------------------------------------
+
+delay_episode_df.to_csv(
+    os.path.join(
+        OUTPUT_DIR,
+        "Delay_Episode_Results.csv"
+    ),
+    index=False
+)
+
+delay_summary.to_csv(
+    os.path.join(
+        OUTPUT_DIR,
+        "Delay_Summary_Statistics.csv"
+    )
+)
+
+degradation_df.to_csv(
+    os.path.join(
+        OUTPUT_DIR,
+        "Delay_Performance_Degradation.csv"
+    ),
+    index=False
+)
+
+print("\n" + "=" * 65)
+print("DELAY ROBUSTNESS EXPERIMENT COMPLETED")
+print("=" * 65)
+
+print("Delay conditions:", len(DELAY_LEVELS))
+print("Episodes per condition:", N_EPISODES)
+print("Total episodes:", len(delay_episode_df))
+print("Output directory:", OUTPUT_DIR)

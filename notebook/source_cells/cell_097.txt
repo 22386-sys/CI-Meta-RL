@@ -1,0 +1,401 @@
+
+# ==========================================================
+# STEP 2O.2: FINAL SCIENTIFIC REPRODUCIBILITY AUDIT
+# ==========================================================
+
+import os
+import sys
+import json
+import inspect
+import hashlib
+import importlib.metadata
+import numpy as np
+import pandas as pd
+from pathlib import Path
+
+print("=" * 75)
+print("CI-META-RL FINAL SCIENTIFIC REPRODUCIBILITY AUDIT")
+print("=" * 75)
+
+audit = {}
+
+# ----------------------------------------------------------
+# 1. MODEL AVAILABILITY
+# ----------------------------------------------------------
+
+model_names = [
+    "sac_agent",
+    "delay_sac_agent",
+    "ddpg_agent",
+    "td3_agent",
+    "ppo_agent",
+    "drl_cacc_agent"
+]
+
+model_results = []
+
+for name in model_names:
+
+    obj = globals().get(name)
+
+    available = obj is not None
+
+    actor_parameters = None
+    critic_parameters = None
+
+    if available:
+
+        actor = getattr(obj, "actor", None)
+
+        if actor is not None and hasattr(actor, "parameters"):
+
+            actor_parameters = sum(
+                p.numel() for p in actor.parameters()
+            )
+
+        critic = getattr(obj, "critic1", None)
+
+        if critic is not None and hasattr(critic, "parameters"):
+
+            critic_parameters = sum(
+                p.numel() for p in critic.parameters()
+            )
+
+    model_results.append({
+        "Model": name,
+        "Available": available,
+        "Actor_Parameters": actor_parameters,
+        "Critic_Parameters": critic_parameters
+    })
+
+model_df = pd.DataFrame(model_results)
+
+print("\n1. MODEL AVAILABILITY")
+display(model_df)
+
+audit["models"] = model_results
+
+# ----------------------------------------------------------
+# 2. HMM REPRODUCIBILITY
+# ----------------------------------------------------------
+
+hmm = globals().get("hmm_model")
+scaler_obj = globals().get("scaler")
+
+hmm_results = {
+    "HMM_available": hmm is not None,
+    "Scaler_available": scaler_obj is not None,
+    "HMM_type": type(hmm).__name__ if hmm is not None else None,
+    "Number_of_states": getattr(hmm, "n_components", None)
+}
+
+if hmm is not None:
+
+    hmm_results["Converged"] = getattr(
+        hmm, "monitor_", None
+    ) is not None and getattr(
+        hmm.monitor_, "converged", False
+    )
+
+    hmm_results["Training_iterations"] = getattr(
+        getattr(hmm, "monitor_", None),
+        "iter",
+        None
+    )
+
+print("\n2. HMM REPRODUCIBILITY")
+display(pd.DataFrame([hmm_results]))
+
+audit["hmm"] = hmm_results
+
+# ----------------------------------------------------------
+# 3. MAML TRAINING AND ADAPTATION
+# ----------------------------------------------------------
+
+maml_variables = [
+    "maml_history",
+    "meta_history",
+    "meta_training_history",
+    "task_losses",
+    "meta_agent",
+    "meta_model",
+    "meta_parameters",
+    "maml_agent"
+]
+
+maml_inventory = []
+
+for name in maml_variables:
+
+    obj = globals().get(name)
+
+    maml_inventory.append({
+        "Variable": name,
+        "Available": obj is not None,
+        "Type": type(obj).__name__ if obj is not None else None,
+        "Length": (
+            len(obj)
+            if obj is not None and hasattr(obj, "__len__")
+            else None
+        )
+    })
+
+print("\n3. MAML TRAINING INVENTORY")
+display(pd.DataFrame(maml_inventory))
+
+# Search for explicit adaptation functions
+adaptation_names = [
+    name for name, obj in globals().items()
+    if callable(obj) and any(
+        term in name.lower()
+        for term in ["adapt", "meta_update", "inner_loop", "maml"]
+    )
+]
+
+print("Potential adaptation functions:", adaptation_names)
+
+audit["maml"] = {
+    "inventory": maml_inventory,
+    "adaptation_functions": adaptation_names
+}
+
+# ----------------------------------------------------------
+# 4. ENVIRONMENT VALIDATION
+# ----------------------------------------------------------
+
+environment_names = [
+    "env",
+    "delay_env"
+]
+
+environment_results = []
+
+for name in environment_names:
+
+    environment = globals().get(name)
+
+    if environment is None:
+
+        environment_results.append({
+            "Environment": name,
+            "Available": False
+        })
+
+        continue
+
+    environment_results.append({
+        "Environment": name,
+        "Available": True,
+        "Class": type(environment).__name__,
+        "Observation_Shape": str(
+            environment.observation_space.shape
+        ),
+        "Action_Shape": str(
+            environment.action_space.shape
+        )
+    })
+
+print("\n4. ENVIRONMENT VALIDATION")
+display(pd.DataFrame(environment_results))
+
+audit["environments"] = environment_results
+
+# ----------------------------------------------------------
+# 5. DATASET AVAILABILITY
+# ----------------------------------------------------------
+
+dataset_candidates = {
+    "HighD": [
+        "highd_df", "highd_data",
+        "highD_df", "highd_trajectory_df"
+    ],
+    "NGSIM": [
+        "trajectory_df", "ngsim_df",
+        "ngsim_data", "ngsim_trajectory_df"
+    ],
+    "Waymo": [
+        "waymo_df", "waymo_data",
+        "waymo_trajectory_df"
+    ]
+}
+
+dataset_results = []
+
+for dataset, candidates in dataset_candidates.items():
+
+    found = []
+
+    for variable in candidates:
+
+        obj = globals().get(variable)
+
+        if isinstance(obj, pd.DataFrame):
+
+            found.append({
+                "Variable": variable,
+                "Records": len(obj),
+                "Columns": len(obj.columns)
+            })
+
+    dataset_results.append({
+        "Dataset": dataset,
+        "Available": len(found) > 0,
+        "Details": found
+    })
+
+print("\n5. DATASET AVAILABILITY")
+display(pd.DataFrame([
+    {
+        "Dataset": x["Dataset"],
+        "Available": x["Available"],
+        "Details": str(x["Details"])
+    }
+    for x in dataset_results
+]))
+
+audit["datasets"] = dataset_results
+
+# ----------------------------------------------------------
+# 6. EXPERIMENTAL RESULTS
+# ----------------------------------------------------------
+
+result_variables = [
+    "evaluation_df",
+    "benchmark_df",
+    "delay_episode_df",
+    "generalisation_df",
+    "metrics_df",
+    "state_distribution"
+]
+
+result_inventory = []
+
+for name in result_variables:
+
+    obj = globals().get(name)
+
+    result_inventory.append({
+        "Results": name,
+        "Available": isinstance(obj, pd.DataFrame),
+        "Records": (
+            len(obj)
+            if isinstance(obj, pd.DataFrame)
+            else 0
+        )
+    })
+
+print("\n6. EXPERIMENTAL RESULTS")
+display(pd.DataFrame(result_inventory))
+
+audit["experimental_results"] = result_inventory
+
+# ----------------------------------------------------------
+# 7. SAVED MODEL CHECKPOINTS
+# ----------------------------------------------------------
+
+checkpoint_extensions = [
+    ".pt", ".pth", ".ckpt", ".pkl", ".joblib"
+]
+
+checkpoint_files = []
+
+for root in [
+    Path("/content"),
+    Path(".")
+]:
+
+    if root.exists():
+
+        for extension in checkpoint_extensions:
+
+            checkpoint_files.extend(
+                root.glob(f"*{extension}")
+            )
+
+checkpoint_files = list({
+    str(p.resolve()): p
+    for p in checkpoint_files
+}.values())
+
+checkpoint_results = [
+    {
+        "File": p.name,
+        "Size_MB": round(
+            p.stat().st_size / (1024 ** 2), 3
+        )
+    }
+    for p in checkpoint_files
+]
+
+print("\n7. MODEL CHECKPOINTS")
+
+if checkpoint_results:
+    display(pd.DataFrame(checkpoint_results))
+else:
+    print("No checkpoint files found in searched root directories.")
+
+audit["checkpoints"] = checkpoint_results
+
+# ----------------------------------------------------------
+# 8. SOFTWARE DEPENDENCIES
+# ----------------------------------------------------------
+
+packages = [
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "torch",
+    "scikit-learn",
+    "gymnasium",
+    "hmmlearn",
+    "scipy"
+]
+
+dependency_results = []
+
+for package in packages:
+
+    try:
+        version = importlib.metadata.version(package)
+    except importlib.metadata.PackageNotFoundError:
+        version = "Not installed"
+
+    dependency_results.append({
+        "Package": package,
+        "Version": version
+    })
+
+print("\n8. PYTHON DEPENDENCIES")
+display(pd.DataFrame(dependency_results))
+
+audit["dependencies"] = dependency_results
+
+# ----------------------------------------------------------
+# 9. FINAL AUDIT REPORT
+# ----------------------------------------------------------
+
+output_dir = Path(
+    "/content/CI_Meta_RL_Final_Audit"
+)
+
+output_dir.mkdir(exist_ok=True)
+
+report_path = output_dir / "Scientific_Reproducibility_Audit.json"
+
+with open(report_path, "w") as f:
+    json.dump(audit, f, indent=4, default=str)
+
+print("\n" + "=" * 75)
+print("FINAL REPRODUCIBILITY AUDIT COMPLETED")
+print("=" * 75)
+
+print("Python version:", sys.version.split()[0])
+print("Audit report:", report_path)
+
+print("\nIMPORTANT:")
+print("Availability does not establish scientific validity.")
+print("MAML training does not automatically prove adaptation.")
+print("Dataset names do not prove cross-dataset evaluation.")
+print("Saved model objects do not guarantee reproducible checkpoints.")
+
+print("\nPlease preserve this audit output for the final manuscript review.")

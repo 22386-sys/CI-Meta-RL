@@ -1,0 +1,160 @@
+
+# ==========================================================
+# STEP 2I.1: CI-META-RL INTEGRATION COMPATIBILITY AUDIT
+# ==========================================================
+
+import numpy as np
+import torch
+
+print("=" * 60)
+print("CI-META-RL INTEGRATION COMPATIBILITY AUDIT")
+print("=" * 60)
+
+# ----------------------------------------------------------
+# 1. Check required components
+# ----------------------------------------------------------
+
+components = {
+    "Original SAC agent": "sac_agent",
+    "Delay-aware SAC agent": "delay_sac_agent",
+    "Original environment": "env",
+    "Delay-aware environment": "delay_env",
+    "Traffic tasks": "traffic_tasks",
+    "Meta-learning dataset": "meta_dataset",
+    "MAML training history": "maml_history",
+    "Delay training data": "delay_training_data",
+    "Intention inference function": "infer_intention",
+}
+
+for description, variable in components.items():
+
+    available = variable in globals()
+
+    print(
+        f"{description:35s}: "
+        f"{'AVAILABLE' if available else 'NOT FOUND'}"
+    )
+
+# ----------------------------------------------------------
+# 2. Check environment dimensions
+# ----------------------------------------------------------
+
+print("\nENVIRONMENT DIMENSIONS")
+print("-" * 40)
+
+if "env" in globals():
+
+    print(
+        "Original observation:",
+        env.observation_space.shape
+    )
+
+    print(
+        "Original action:",
+        env.action_space.shape
+    )
+
+if "delay_env" in globals():
+
+    print(
+        "Delay-aware observation:",
+        delay_env.observation_space.shape
+    )
+
+    print(
+        "Delay-aware action:",
+        delay_env.action_space.shape
+    )
+
+# ----------------------------------------------------------
+# 3. Check actor and critic architectures
+# ----------------------------------------------------------
+
+for agent_name in ["sac_agent", "delay_sac_agent"]:
+
+    if agent_name not in globals():
+        continue
+
+    agent = globals()[agent_name]
+
+    print(f"\n{agent_name.upper()} NETWORKS")
+    print("-" * 40)
+
+    for network_name in [
+        "actor",
+        "critic1",
+        "critic2",
+        "target_critic1",
+        "target_critic2"
+    ]:
+
+        network = getattr(
+            agent,
+            network_name,
+            None
+        )
+
+        if network is not None:
+
+            parameters = sum(
+                p.numel()
+                for p in network.parameters()
+            )
+
+            print(
+                f"{network_name}: "
+                f"{parameters:,} parameters"
+            )
+
+# ----------------------------------------------------------
+# 4. Check intention-related variables
+# ----------------------------------------------------------
+
+print("\nINTENTION INFERENCE VARIABLES")
+print("-" * 40)
+
+for name in [
+    "hmm_model",
+    "hmm",
+    "intention_model",
+    "infer_intention",
+    "intention_history",
+    "phi_t",
+    "intention_embedding"
+]:
+
+    if name in globals():
+
+        obj = globals()[name]
+
+        print(
+            name,
+            "| Type:",
+            type(obj).__name__
+        )
+
+# ----------------------------------------------------------
+# 5. Check training records
+# ----------------------------------------------------------
+
+print("\nTRAINING RECORDS")
+print("-" * 40)
+
+if "maml_history" in globals():
+    print("MAML iterations:", len(maml_history))
+
+if "delay_training_data" in globals():
+    print(
+        "Delay-aware transitions:",
+        len(delay_training_data)
+    )
+
+if "meta_dataset" in globals():
+    print(
+        "Meta-learning tasks:",
+        len(meta_dataset)
+    )
+
+print("\n" + "=" * 60)
+print("COMPATIBILITY AUDIT COMPLETED")
+print("=" * 60)

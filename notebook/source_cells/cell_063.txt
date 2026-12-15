@@ -1,0 +1,35 @@
+
+# ==========================================
+# POLICY ADAPTATION COMPARISON GRAPH
+# ==========================================
+
+import matplotlib.pyplot as plt
+
+labels = ["Original SAC", "MAML-adapted SAC"]
+
+rewards = [
+    original_results["total_reward"],
+    adapted_results["total_reward"]
+]
+
+spacing_rmse = [
+    original_results["spacing_rmse"],
+    adapted_results["spacing_rmse"]
+]
+
+fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+
+axes[0].bar(labels, rewards)
+axes[0].set_title("Cumulative Reward")
+axes[0].set_ylabel("Reward")
+
+axes[1].bar(labels, spacing_rmse)
+axes[1].set_title("Spacing RMSE")
+axes[1].set_ylabel("Spacing RMSE (m)")
+
+for ax in axes:
+    ax.tick_params(axis="x", rotation=15)
+    ax.grid(axis="y", alpha=0.25)
+
+plt.tight_layout()
+plt.show()

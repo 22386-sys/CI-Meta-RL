@@ -1,0 +1,106 @@
+
+# ==========================================
+# STEP 2G.2: DELAY-AWARE ONLINE CONTROL LOOP
+# ==========================================
+
+for episode in range(NUM_EPISODES):
+
+    state, info = delay_env.reset(
+        seed=7000 + episode
+    )
+
+    episode_reward = 0.0
+    episode_steps = 0
+    episode_actions = []
+    episode_delays = []
+
+    terminated = False
+    truncated = False
+
+    while not (terminated or truncated):
+
+        # 1. Generate SAC control action
+        proposed_action = delay_sac_agent.select_action(state)
+
+        proposed_action = np.asarray(
+            proposed_action,
+            dtype=np.float32
+        ).reshape(delay_env.action_space.shape)
+
+        # 2. Retrieve previous action
+        previous_action = delay_env.previous_action.copy()
+
+        # 3. Enforce temporal consistency
+        action = enforce_temporal_consistency(
+            proposed_action,
+            previous_action,
+            delta=ACTION_DELTA
+        )
+
+        # 4. Apply physical action-space limits
+        action = np.clip(
+            action,
+            delay_env.action_space.low,
+            delay_env.action_space.high
+        ).astype(np.float32)
+
+        # 5. Interact with environment
+        next_state, reward, terminated, truncated, info = (
+            delay_env.step(action)
+        )
+
+        # 6. Store transition
+        transition = {
+            "state": np.asarray(state).copy(),
+            "action": action.copy(),
+            "reward": float(reward),
+            "next_state": np.asarray(next_state).copy(),
+            "done": bool(terminated or truncated),
+            "delay_s": float(info["communication_delay_s"])
+        }
+
+        delay_training_data.append(transition)
+
+        episode_reward += float(reward)
+        episode_steps += 1
+
+        episode_actions.append(action.copy())
+        episode_delays.append(
+            info["communication_delay_s"]
+        )
+
+        state = next_state
+
+        if episode_steps >= MAX_STEPS:
+            break
+
+    # 7. Record episode performance
+    action_array = np.asarray(episode_actions)
+
+    action_variations = (
+        np.linalg.norm(
+            np.diff(action_array, axis=0),
+            axis=1
+        )
+        if len(action_array) > 1
+        else np.array([0.0])
+    )
+
+    result = {
+        "episode": episode + 1,
+        "total_reward": episode_reward,
+        "steps": episode_steps,
+        "mean_delay_s": np.mean(episode_delays),
+        "max_action_variation": np.max(action_variations)
+    }
+
+    delay_episode_results.append(result)
+
+    print(
+        f"Episode {episode + 1}/{NUM_EPISODES} | "
+        f"Reward: {episode_reward:.3f} | "
+        f"Steps: {episode_steps} | "
+        f"Mean delay: {np.mean(episode_delays):.3f}s"
+    )
+
+print("\nONLINE CONTROL DATA COLLECTION COMPLETED.")

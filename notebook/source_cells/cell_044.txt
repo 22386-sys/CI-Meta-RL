@@ -1,0 +1,69 @@
+
+# ==========================================
+# DIFFERENTIABLE SAC ACTOR OBJECTIVE
+# ==========================================
+
+import torch
+import torch.nn.functional as F
+from torch.func import functional_call
+
+def prepare_transition_batch(transitions):
+
+    states, actions, rewards, next_states, dones = zip(
+        *transitions
+    )
+
+    return (
+        torch.tensor(
+            np.array(states),
+            dtype=torch.float32,
+            device=device
+        ),
+        torch.tensor(
+            np.array(actions),
+            dtype=torch.float32,
+            device=device
+        ),
+        torch.tensor(
+            np.array(rewards),
+            dtype=torch.float32,
+            device=device
+        ).unsqueeze(1),
+        torch.tensor(
+            np.array(next_states),
+            dtype=torch.float32,
+            device=device
+        ),
+        torch.tensor(
+            np.array(dones),
+            dtype=torch.float32,
+            device=device
+        ).unsqueeze(1)
+    )
+
+
+def differentiable_actor_loss(
+    actor,
+    actor_parameters,
+    states,
+    critic1,
+    critic2,
+    alpha
+):
+
+    actions, log_prob = functional_call(
+        actor,
+        actor_parameters,
+        (states,)
+    )
+
+    q1 = critic1(states, actions)
+    q2 = critic2(states, actions)
+
+    min_q = torch.minimum(q1, q2)
+
+    loss = (
+        alpha.detach() * log_prob - min_q
+    ).mean()
+
+    return loss

@@ -1,0 +1,55 @@
+
+# ==========================================
+# THREE-STATE GAUSSIAN HMM
+# ==========================================
+
+from hmmlearn.hmm import GaussianHMM
+
+# Use chronological observations
+hmm_data = hmm_data.sort_values(
+    ["vehicle_id", "global_time"]
+).reset_index(drop=True)
+
+X = hmm_data[hmm_features].to_numpy()
+
+# Sequence lengths preserve vehicle boundaries
+sequence_lengths = (
+    hmm_data.groupby("vehicle_id", sort=False)
+    .size()
+    .tolist()
+)
+
+# Train HMM
+hmm_model = GaussianHMM(
+    n_components=3,
+    covariance_type="diag",
+    n_iter=200,
+    random_state=42,
+    min_covar=1e-3
+)
+
+hmm_model.fit(X, lengths=sequence_lengths)
+
+# Infer hidden states
+hidden_states = hmm_model.predict(
+    X, lengths=sequence_lengths
+)
+
+# Estimate posterior probabilities
+posterior = hmm_model.predict_proba(
+    X, lengths=sequence_lengths
+)
+
+hmm_data["hidden_state"] = hidden_states
+
+for state in range(3):
+    hmm_data[f"state_probability_{state}"] = (
+        posterior[:, state]
+    )
+
+print("HMM TRAINING COMPLETED")
+print("Converged:", hmm_model.monitor_.converged)
+print("Iterations:", hmm_model.monitor_.iter)
+print("Log likelihood:", hmm_model.score(X, lengths=sequence_lengths))
+
+display(hmm_data.head(10))

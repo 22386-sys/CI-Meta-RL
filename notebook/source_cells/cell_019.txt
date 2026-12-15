@@ -1,0 +1,258 @@
+
+# ==========================================
+# STEP 2A: MIXED-VEHICLE PLATOON ENVIRONMENT
+# ==========================================
+
+import numpy as np
+import gymnasium as gym
+from gymnasium import spaces
+
+# Check that HMM posterior probabilities exist
+if "hmm_data" not in globals():
+    raise NameError("Please execute the HMM implementation first.")
+
+probability_columns = [
+    "state_probability_0",
+    "state_probability_1",
+    "state_probability_2"
+]
+
+for col in probability_columns:
+    if col not in hmm_data.columns:
+        raise ValueError(f"Missing HMM output: {col}")
+
+# Extract valid posterior probabilities
+intention_data = hmm_data[
+    probability_columns
+].dropna().to_numpy()
+
+if len(intention_data) == 0:
+    raise ValueError("No valid HMM intention probabilities.")
+
+class MixedPlatoonEnv(gym.Env):
+
+    def __init__(self, intention_data):
+
+        super().__init__()
+
+        self.N = 6
+        self.dt = 0.1
+
+        # Three AVs and three HVs
+        self.av_indices = [0, 2, 4]
+        self.hv_indices = [1, 3, 5]
+
+        self.intention_data = intention_data
+
+        # Three continuous acceleration commands
+        self.action_space = spaces.Box(
+            low=-3.0,
+            high=2.0,
+            shape=(3,),
+            dtype=np.float32
+        )
+
+        # Each vehicle: spacing, velocity, relative velocity
+        # Each HV additionally receives three intention probabilities
+        self.observation_space = spaces.Box(
+            low=-np.inf,
+            high=np.inf,
+            shape=(self.N * 3 + 9,),
+            dtype=np.float32
+        )
+
+        self.reset()
+
+    def reset(self, seed=None, options=None):
+
+        super().reset(seed=seed)
+
+        self.position = np.array(
+            [-20., -40., -60., -80., -100., -120.]
+        )
+
+        self.velocity = np.full(6, 20.0)
+
+        self.leader_position = 0.0
+        self.leader_velocity = 20.0
+
+        self.previous_action = np.zeros(3)
+
+        self.intention = np.zeros((6, 3))
+
+        for i in self.hv_indices:
+            index = self.np_random.integers(
+                len(self.intention_data)
+            )
+            self.intention[i] = self.intention_data[index]
+
+        self.steps = 0
+
+        return self._get_observation(), {}
+
+    def _get_observation(self):
+
+        state = []
+
+        for i in range(self.N):
+
+            if i == 0:
+                previous_position = self.leader_position
+                previous_velocity = self.leader_velocity
+            else:
+                previous_position = self.position[i-1]
+                previous_velocity = self.velocity[i-1]
+
+            spacing = (
+                previous_position - self.position[i] - 4.5
+            )
+
+            relative_velocity = (
+                previous_velocity - self.velocity[i]
+            )
+
+            state.extend([
+                spacing,
+                self.velocity[i],
+                relative_velocity
+            ])
+
+        for i in self.hv_indices:
+            state.extend(self.intention[i])
+
+        return np.asarray(state, dtype=np.float32)
+
+    def step(self, action):
+
+        action = np.clip(action, -3.0, 2.0)
+
+        # Leading vehicle dynamics
+        self.leader_velocity = np.clip(
+            self.leader_velocity + 0.2 * np.sin(
+                self.steps * 0.05
+            ), 5.0, 30.0
+        )
+
+        self.leader_position += (
+            self.leader_velocity * self.dt
+        )
+
+        acceleration = np.zeros(self.N)
+
+        # Autonomous vehicle acceleration
+        for j, i in enumerate(self.av_indices):
+            acceleration[i] = action[j]
+
+        # Human-driven vehicle responses
+        for i in self.hv_indices:
+
+            previous_velocity = (
+                self.leader_velocity if i == 0
+                else self.velocity[i-1]
+            )
+
+            previous_position = (
+                self.leader_position if i == 0
+                else self.position[i-1]
+            )
+
+            spacing = (
+                previous_position - self.position[i] - 4.5
+            )
+
+            relative_velocity = (
+                previous_velocity - self.velocity[i]
+            )
+
+            p_aggressive, p_normal, p_cautious = (
+                self.intention[i]
+            )
+
+            desired_spacing = (
+                5.0 + 1.5 * self.velocity[i]
+            )
+
+            base_acceleration = (
+                0.15 * (spacing - desired_spacing)
+                + 0.4 * relative_velocity
+            )
+
+            behavioural_factor = (
+                1.3 * p_aggressive
+                + 1.0 * p_normal
+                + 0.7 * p_cautious
+            )
+
+            acceleration[i] = (
+                behavioural_factor * base_acceleration
+            )
+
+        acceleration = np.clip(
+            acceleration, -3.0, 2.0
+        )
+
+        # Update vehicle dynamics
+        self.velocity = np.clip(
+            self.velocity + acceleration * self.dt,
+            0.0, 35.0
+        )
+
+        self.position += self.velocity * self.dt
+
+        # Calculate reward
+        spacing_errors = []
+        relative_velocities = []
+
+        for i in range(self.N):
+
+            previous_position = (
+                self.leader_position if i == 0
+                else self.position[i-1]
+            )
+
+            previous_velocity = (
+                self.leader_velocity if i == 0
+                else self.velocity[i-1]
+            )
+
+            spacing = (
+                previous_position - self.position[i] - 4.5
+            )
+
+            desired_spacing = (
+                5.0 + 1.5 * self.velocity[i]
+            )
+
+            spacing_errors.append(
+                (spacing - desired_spacing) ** 2
+            )
+
+            relative_velocities.append(
+                (previous_velocity - self.velocity[i]) ** 2
+            )
+
+        reward = -(
+            1.0 * np.sum(spacing_errors)
+            + 0.1 * np.sum(acceleration ** 2)
+            + 0.2 * np.sum(relative_velocities)
+        )
+
+        self.steps += 1
+
+        terminated = bool(
+            np.any(np.diff(self.position) >= -4.5)
+            or np.any(self.velocity <= 0)
+        )
+
+        truncated = self.steps >= 500
+
+        return (
+            self._get_observation(),
+            float(reward),
+            terminated,
+            truncated,
+            {}
+        )
+
+
+print("Mixed-vehicle platooning environment defined.")

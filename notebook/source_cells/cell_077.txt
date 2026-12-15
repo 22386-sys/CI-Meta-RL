@@ -1,0 +1,352 @@
+
+# ==========================================================
+# STEP 2H: DELAY-AWARE SOFT ACTOR-CRITIC TRAINING
+# ==========================================================
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+import random
+import matplotlib.pyplot as plt
+
+# ----------------------------------------------------------
+# 1. CONFIGURATION
+# ----------------------------------------------------------
+
+DEVICE = device
+BATCH_SIZE = 128
+TRAINING_UPDATES = 1000
+GAMMA = 0.99
+TAU = 0.005
+ALPHA = 0.2
+
+agent = delay_sac_agent
+
+# ----------------------------------------------------------
+# 2. CHECK REQUIRED COMPONENTS
+# ----------------------------------------------------------
+
+required_attributes = [
+    "actor",
+    "critic1",
+    "critic2",
+    "target_critic1",
+    "target_critic2"
+]
+
+missing = [
+    name for name in required_attributes
+    if not hasattr(agent, name)
+]
+
+if missing:
+    raise AttributeError(
+        "Your SACAgent is missing: "
+        + ", ".join(missing)
+        + ". Please share your SACAgent class before training."
+    )
+
+# Locate critic optimizers
+optimizer1 = getattr(agent, "critic1_optimizer", None)
+optimizer2 = getattr(agent, "critic2_optimizer", None)
+
+combined_optimizer = getattr(
+    agent, "critic_optimizer", None
+)
+
+if optimizer1 is None or optimizer2 is None:
+    if combined_optimizer is None:
+        raise AttributeError(
+            "Critic optimizers were not found. "
+            "Please share your SACAgent class."
+        )
+
+# Locate actor optimizer
+actor_optimizer = getattr(
+    agent, "actor_optimizer", None
+)
+
+if actor_optimizer is None:
+    raise AttributeError(
+        "Actor optimizer not found. "
+        "Please share your SACAgent class."
+    )
+
+# ----------------------------------------------------------
+# 3. VALIDATE COLLECTED TRANSITIONS
+# ----------------------------------------------------------
+
+if "delay_training_data" not in globals():
+    raise NameError("Run Step 2G.2 first.")
+
+if len(delay_training_data) < BATCH_SIZE:
+    raise ValueError(
+        f"Only {len(delay_training_data)} transitions available. "
+        f"At least {BATCH_SIZE} are required."
+    )
+
+print("Delay-aware SAC components verified.")
+print("Collected transitions:", len(delay_training_data))
+
+# ----------------------------------------------------------
+# 4. CONVERT TRANSITIONS INTO TENSORS
+# ----------------------------------------------------------
+
+def sample_delay_batch(batch_size):
+
+    samples = random.sample(
+        delay_training_data,
+        batch_size
+    )
+
+    states = torch.as_tensor(
+        np.asarray([x["state"] for x in samples]),
+        dtype=torch.float32,
+        device=DEVICE
+    )
+
+    actions = torch.as_tensor(
+        np.asarray([x["action"] for x in samples]),
+        dtype=torch.float32,
+        device=DEVICE
+    )
+
+    rewards = torch.as_tensor(
+        np.asarray([x["reward"] for x in samples]),
+        dtype=torch.float32,
+        device=DEVICE
+    ).reshape(-1, 1)
+
+    next_states = torch.as_tensor(
+        np.asarray([x["next_state"] for x in samples]),
+        dtype=torch.float32,
+        device=DEVICE
+    )
+
+    dones = torch.as_tensor(
+        np.asarray([x["done"] for x in samples]),
+        dtype=torch.float32,
+        device=DEVICE
+    ).reshape(-1, 1)
+
+    return states, actions, rewards, next_states, dones
+
+
+# ----------------------------------------------------------
+# 5. SOFT TARGET NETWORK UPDATE
+# ----------------------------------------------------------
+
+def soft_update(target, source, tau):
+
+    with torch.no_grad():
+
+        for target_param, source_param in zip(
+            target.parameters(),
+            source.parameters()
+        ):
+
+            target_param.mul_(1.0 - tau)
+            target_param.add_(tau * source_param)
+
+
+# ----------------------------------------------------------
+# 6. TRAINING HISTORY
+# ----------------------------------------------------------
+
+critic1_losses = []
+critic2_losses = []
+actor_losses = []
+training_rewards = []
+
+print("\nSTARTING DELAY-AWARE SAC TRAINING")
+print("----------------------------------")
+
+# ----------------------------------------------------------
+# 7. SAC OPTIMISATION LOOP
+# ----------------------------------------------------------
+
+for update in range(TRAINING_UPDATES):
+
+    states, actions, rewards, next_states, dones = (
+        sample_delay_batch(BATCH_SIZE)
+    )
+
+    # ----------------------------------
+    # A. TARGET Q-VALUE
+    # ----------------------------------
+
+    with torch.no_grad():
+
+        next_actions, next_log_prob = (
+            agent.actor(next_states)
+        )
+
+        target_q1 = agent.target_critic1(
+            next_states, next_actions
+        )
+
+        target_q2 = agent.target_critic2(
+            next_states, next_actions
+        )
+
+        minimum_target_q = torch.minimum(
+            target_q1, target_q2
+        )
+
+        target_q = rewards + GAMMA * (
+            1.0 - dones
+        ) * (
+            minimum_target_q - ALPHA * next_log_prob
+        )
+
+    # ----------------------------------
+    # B. UPDATE CRITIC NETWORKS
+    # ----------------------------------
+
+    current_q1 = agent.critic1(
+        states, actions
+    )
+
+    current_q2 = agent.critic2(
+        states, actions
+    )
+
+    loss_q1 = F.mse_loss(
+        current_q1, target_q
+    )
+
+    loss_q2 = F.mse_loss(
+        current_q2, target_q
+    )
+
+    if optimizer1 is not None and optimizer2 is not None:
+
+        optimizer1.zero_grad()
+        loss_q1.backward()
+        optimizer1.step()
+
+        optimizer2.zero_grad()
+        loss_q2.backward()
+        optimizer2.step()
+
+    else:
+
+        combined_optimizer.zero_grad()
+        (loss_q1 + loss_q2).backward()
+        combined_optimizer.step()
+
+    # ----------------------------------
+    # C. UPDATE ACTOR NETWORK
+    # ----------------------------------
+
+    for parameter in agent.critic1.parameters():
+        parameter.requires_grad_(False)
+
+    for parameter in agent.critic2.parameters():
+        parameter.requires_grad_(False)
+
+    new_actions, log_prob = agent.actor(states)
+
+    q1_policy = agent.critic1(
+        states, new_actions
+    )
+
+    q2_policy = agent.critic2(
+        states, new_actions
+    )
+
+    minimum_q = torch.minimum(
+        q1_policy, q2_policy
+    )
+
+    actor_loss = (
+        ALPHA * log_prob - minimum_q
+    ).mean()
+
+    actor_optimizer.zero_grad()
+    actor_loss.backward()
+    actor_optimizer.step()
+
+    for parameter in agent.critic1.parameters():
+        parameter.requires_grad_(True)
+
+    for parameter in agent.critic2.parameters():
+        parameter.requires_grad_(True)
+
+    # ----------------------------------
+    # D. UPDATE TARGET CRITICS
+    # ----------------------------------
+
+    soft_update(
+        agent.target_critic1,
+        agent.critic1,
+        TAU
+    )
+
+    soft_update(
+        agent.target_critic2,
+        agent.critic2,
+        TAU
+    )
+
+    # ----------------------------------
+    # E. RECORD TRAINING METRICS
+    # ----------------------------------
+
+    critic1_losses.append(loss_q1.item())
+    critic2_losses.append(loss_q2.item())
+    actor_losses.append(actor_loss.item())
+
+    if update % 100 == 0:
+
+        print(
+            f"Update {update:04d}/{TRAINING_UPDATES} | "
+            f"Q1: {loss_q1.item():.5f} | "
+            f"Q2: {loss_q2.item():.5f} | "
+            f"Actor: {actor_loss.item():.5f}"
+        )
+
+print("\nDELAY-AWARE SAC TRAINING COMPLETED.")
+
+# ----------------------------------------------------------
+# 8. PLOT TRAINING CONVERGENCE
+# ----------------------------------------------------------
+
+fig, axes = plt.subplots(1, 3, figsize=(15, 4))
+
+axes[0].plot(critic1_losses)
+axes[0].set_title("Critic 1 Loss")
+axes[0].set_xlabel("Training Update")
+axes[0].set_ylabel("MSE Loss")
+
+axes[1].plot(critic2_losses)
+axes[1].set_title("Critic 2 Loss")
+axes[1].set_xlabel("Training Update")
+axes[1].set_ylabel("MSE Loss")
+
+axes[2].plot(actor_losses)
+axes[2].set_title("Actor Loss")
+axes[2].set_xlabel("Training Update")
+axes[2].set_ylabel("Actor Loss")
+
+for ax in axes:
+    ax.grid(alpha=0.3)
+
+plt.tight_layout()
+plt.show()
+
+# ----------------------------------------------------------
+# 9. FINAL TRAINING SUMMARY
+# ----------------------------------------------------------
+
+print("\nFINAL TRAINING SUMMARY")
+print("----------------------")
+
+print("Training updates:", TRAINING_UPDATES)
+print("Replay transitions:", len(delay_training_data))
+
+print("Final Critic 1 Loss:", critic1_losses[-1])
+print("Final Critic 2 Loss:", critic2_losses[-1])
+print("Final Actor Loss:", actor_losses[-1])
+
+print("\nStep 2H training execution finished.")

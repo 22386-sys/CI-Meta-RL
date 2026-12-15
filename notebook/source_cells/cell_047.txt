@@ -1,0 +1,95 @@
+
+# ==========================================
+# MAML OUTER-LOOP META-OPTIMISATION
+# ==========================================
+
+META_LR = 1e-4
+
+meta_optimizer = torch.optim.Adam(
+    sac_agent.actor.parameters(),
+    lr=META_LR
+)
+
+def maml_meta_update(
+    agent,
+    meta_dataset,
+    meta_optimizer,
+    batch_size=META_BATCH_SIZE
+):
+
+    meta_optimizer.zero_grad()
+
+    task_losses = []
+    task_support_losses = []
+
+    valid_tasks = 0
+
+    for task_name, data in meta_dataset.items():
+
+        support_data = data["support"]
+        query_data = data["query"]
+
+        if len(support_data) == 0 or len(query_data) == 0:
+            continue
+
+        # Inner-loop adaptation
+        fast_parameters, support_losses = (
+            maml_inner_adaptation(
+                agent,
+                support_data
+            )
+        )
+
+        # Separate query observations
+        query_batch = sample_transitions(
+            query_data,
+            batch_size
+        )
+
+        query_states = query_batch[0]
+
+        # Evaluate adapted policy
+        query_loss = differentiable_actor_loss(
+            agent.actor,
+            fast_parameters,
+            query_states,
+            agent.critic1,
+            agent.critic2,
+            agent.alpha
+        )
+
+        # Accumulate task-specific meta-loss
+        task_losses.append(query_loss)
+
+        task_support_losses.extend(support_losses)
+
+        valid_tasks += 1
+
+    if valid_tasks == 0:
+        raise ValueError(
+            "No valid traffic tasks available for meta-learning."
+        )
+
+    # Average query loss across tasks
+    meta_loss = torch.stack(task_losses).mean()
+
+    # Outer-loop gradient update
+    meta_loss.backward()
+
+    torch.nn.utils.clip_grad_norm_(
+        sac_agent.actor.parameters(),
+        max_norm=1.0
+    )
+
+    meta_optimizer.step()
+
+    return {
+        "meta_loss": meta_loss.detach().item(),
+        "mean_support_loss": float(
+            np.mean(task_support_losses)
+        ),
+        "number_of_tasks": valid_tasks
+    }
+
+
+print("MAML outer-loop function created.")

@@ -1,0 +1,22 @@
+
+# ==========================================
+# STEP 2E: UNSEEN TRAFFIC SCENARIO
+# ==========================================
+
+unseen_task = {
+    "name": "Unseen mixed-density traffic",
+    "initial_speed": 22.0,
+    "leader_speed": 17.0,
+    "spacing": 16.0
+}
+
+print("UNSEEN TRAFFIC SCENARIO")
+print("-----------------------")
+
+for key, value in unseen_task.items():
+    print(f"{key}: {value}")
+
+# Verify that this task was not used in meta-training
+assert unseen_task["name"] not in meta_dataset
+
+print("\nUnseen task verified.")

@@ -1,0 +1,61 @@
+
+# ==========================================
+# SUPPORT AND QUERY DATA COLLECTION
+# ==========================================
+
+def collect_task_experiences(
+    env,
+    agent,
+    task,
+    episodes=2,
+    seed=100
+):
+
+    support_data = []
+    query_data = []
+
+    for episode in range(episodes):
+
+        state = configure_traffic_task(
+            env,
+            task,
+            seed=seed + episode
+        )
+
+        episode_data = []
+
+        for step in range(300):
+
+            action = agent.select_action(state)
+
+            next_state, reward, terminated, truncated, info = (
+                env.step(action)
+            )
+
+            done = terminated or truncated
+
+            transition = (
+                state.copy(),
+                action.copy(),
+                float(reward),
+                next_state.copy(),
+                float(done)
+            )
+
+            episode_data.append(transition)
+
+            state = next_state
+
+            if done:
+                break
+
+        # Alternate independent episodes
+        if episode % 2 == 0:
+            support_data.extend(episode_data)
+        else:
+            query_data.extend(episode_data)
+
+    return support_data, query_data
+
+
+print("Support/query collection function created.")
